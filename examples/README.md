@@ -2,10 +2,6 @@
 
 This folder contains different `docker-compose.yml` configurations for various use cases.
 
-It also includes an [`easypanel`](./easypanel/) template that can be copied into
-the official EasyPanel templates repository and tested in the EasyPanel
-templates playground.
-
 ## 📋 Available Examples
 
 ### `docker-compose-full-local.yml` - 100% Local AI (No Cloud APIs) 🌟
@@ -21,7 +17,7 @@ templates playground.
 1. Copy to your project folder as `docker-compose.yml`
 2. Run: `docker compose up -d`
 3. Download models (see file comments for commands)
-4. Configure all providers in UI (detailed instructions in file)
+4. Configure providers through the REST API/models endpoints
 
 **Requirements:**
 - Minimum: 8GB RAM, 20GB disk, 4 CPU cores
@@ -46,7 +42,7 @@ templates playground.
 1. Copy to your project folder as `docker-compose.yml`
 2. Run: `docker compose up -d`
 3. Download speech models (see file for commands)
-4. Configure cloud LLM + local Speaches in UI
+4. Configure cloud LLM + local Speaches through the REST API/models endpoints
 
 **Documentation:**
 - [Local TTS Guide](../docs/5-CONFIGURATION/local-tts.md)
@@ -67,23 +63,11 @@ templates playground.
 1. Copy to your project folder as `docker-compose.yml`
 2. Run: `docker compose up -d`
 3. Pull a model: `docker exec open_notebook-ollama-1 ollama pull mistral`
-4. Configure in UI: Settings → API Keys → Add Ollama (URL: `http://ollama:11434`)
+4. Configure Ollama through the REST API/models endpoints (URL: `http://ollama:11434`)
 
 **Recommended models:**
 - **LLM**: `mistral`, `llama3.1`, `qwen2.5`
 - **Embeddings**: `nomic-embed-text`, `mxbai-embed-large`
-
----
-
-### `docker-compose-single.yml` - Single Container (Deprecated)
-**Use this if:** You need all services in one container (not recommended)
-
-**⚠️ Deprecated:** We recommend using the standard multi-container setup (`docker-compose.yml` in root) for better reliability and easier troubleshooting.
-
-**Features:**
-- Single container includes SurrealDB, API, and Frontend
-- Simpler for very constrained environments
-- Less flexible for debugging and scaling
 
 ---
 
@@ -92,13 +76,12 @@ templates playground.
 
 **Features:**
 - Hot-reload for code changes
-- Separate backend and frontend services
+- Headless API build from source
 - Build from source instead of using pre-built images
 - Includes development tools and debugging
 
 **Prerequisites:**
 - Python 3.11+
-- Node.js 18+
 - uv (Python package manager)
 
 **Setup:**

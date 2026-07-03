@@ -4,39 +4,30 @@ This file provides architectural guidance for contributors working on Open Noteb
 
 ## Project Overview
 
-**Open Notebook** is an open-source, privacy-focused alternative to Google's Notebook LM. It's an AI-powered research assistant enabling users to upload multi-modal content (PDFs, audio, video, web pages), generate intelligent notes, search semantically, chat with AI models, and produce professional podcasts—all with complete control over data and choice of AI providers.
+**Word** is a headless fork of Open Notebook. It enables users and agents to upload multi-modal content (PDFs, audio, video, web pages), generate intelligent notes, search semantically, ask citation-grounded questions, and produce professional podcasts with complete control over data and choice of AI providers.
 
 **Key Values**: Privacy-first, multi-provider AI support, fully self-hosted option, open-source transparency.
 
 ---
 
-## Three-Tier Architecture
+## Runtime Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│              Frontend (React/Next.js)                    │
-│              frontend/ @ port 3000                       │
-├─────────────────────────────────────────────────────────┤
-│ - Notebooks, sources, notes, chat, podcasts, search UI  │
-│ - Zustand state management, TanStack Query (React Query)│
-│ - Shadcn/ui component library with Tailwind CSS         │
-└────────────────────────┬────────────────────────────────┘
-                         │ HTTP REST
-┌────────────────────────▼────────────────────────────────┐
 │              API (FastAPI)                              │
 │              api/ @ port 5055                           │
 ├─────────────────────────────────────────────────────────┤
-│ - REST endpoints for notebooks, sources, notes, chat    │
+│ - REST endpoints for notebooks, sources, notes, search  │
 │ - LangGraph workflow orchestration                      │
 │ - Job queue for async operations (podcasts)             │
 │ - Multi-provider AI provisioning via Esperanto          │
 └────────────────────────┬────────────────────────────────┘
                          │ SQL
 ┌────────────────────────▼────────────────────────────────┐
-│         Database (Postgres)                            │
-│         Graph database @ port 8000                      │
+│         Database (Postgres + pgvector)                  │
+│         @ port 5432                                     │
 ├─────────────────────────────────────────────────────────┤
-│ - Records: Notebook, Source, Note, ChatSession, Credential│
+│ - Records: Notebook, Source, Note, Credential, Model    │
 │ - Relationships: source-to-notebook, note-to-source     │
 │ - Vector embeddings for semantic search                 │
 └─────────────────────────────────────────────────────────┘
@@ -49,15 +40,6 @@ This file provides architectural guidance for contributors working on Open Noteb
 User documentation is at @docs/
 
 ## Tech Stack
-
-### Frontend (`frontend/`)
-- **Framework**: Next.js 16 (React 19)
-- **Language**: TypeScript
-- **State Management**: Zustand
-- **Data Fetching**: TanStack Query (React Query)
-- **Styling**: Tailwind CSS + Shadcn/ui
-- **Build Tool**: Webpack (via Next.js)
-- **i18n compatible**: All front-end changes must also consider the translation keys
 
 ### API Backend (`api/` + `open_notebook/`)
 - **Framework**: FastAPI 0.104+
@@ -91,7 +73,6 @@ User documentation is at @docs/
 
 ### 2. LangGraph Workflows
 - **source.py**: Content ingestion (extract → embed → save)
-- **chat.py**: Conversational agent with message history
 - **ask.py**: Search + synthesis (retrieve relevant sources → LLM)
 - **transformation.py**: Custom transformations on sources
 - All use `provision_langchain_model()` for smart model selection
@@ -124,17 +105,16 @@ User documentation is at @docs/
 
 ### API Startup
 - **Migrations run automatically** on startup; check logs for errors
-- **Must start API before UI**: UI depends on API for all data
 - **Postgres must be running**: API fails without database connection
 
-### Frontend-Backend Communication
-- **Base API URL**: Configured in `.env.local` (default: http://localhost:5055)
-- **CORS enabled**: Configured in `api/main.py` (allow all origins in dev)
+### API Access
+- **Canonical routes**: Use `/api/v1/*` for new integrations
+- **Compatibility routes**: `/api/*` remains mounted for existing Seraphiel Brain memory-provider calls
+- **CORS enabled**: Configured in `api/main.py`; set `CORS_ORIGINS` for production
 - **Rate limiting**: Not built-in; add at proxy layer for production
 
 ### LangGraph Workflows
-- **Blocking operations**: Chat/podcast workflows may take minutes; no timeout
-- **State persistence**: Uses SQLite checkpoint storage in `/data/sqlite-db/`
+- **Blocking operations**: Ask/podcast workflows may take minutes; no timeout
 - **Model fallback**: If primary model fails, falls back to cheaper/smaller model
 
 ### Podcast Generation
@@ -155,7 +135,6 @@ User documentation is at @docs/
 
 See dedicated CLAUDE.md files for detailed guidance:
 
-- **[frontend/CLAUDE.md](../frontend/CLAUDE.md)**: React/Next.js architecture, state management, API integration
 - **[api/CLAUDE.md](../api/CLAUDE.md)**: FastAPI structure, service pattern, endpoint development
 - **[domain/CLAUDE.md](domain/CLAUDE.md)**: Data models, repository pattern, search functions
 - **[ai/CLAUDE.md](ai/CLAUDE.md)**: ModelManager, AI provider integration, Esperanto usage
@@ -221,5 +200,3 @@ See dedicated CLAUDE.md files for detailed guidance:
 - **Discord**: https://discord.gg/37XJPXfz2w
 - **Issues**: https://github.com/lfnovo/open-notebook/issues
 - **License**: MIT (see LICENSE)
-
-

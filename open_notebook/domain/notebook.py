@@ -131,26 +131,6 @@ class Notebook(ObjectModel):
 
         return "\n\n".join(context_blocks)
 
-    async def get_chat_sessions(self) -> List["ChatSession"]:
-        try:
-            srcs = await repo_query(
-                """
-                SELECT c.*
-                FROM chat_session c
-                JOIN refers_to r ON r.in_id = c.id
-                WHERE r.out_id = $id
-                ORDER BY c.updated DESC
-                """,
-                {"id": ensure_record_id(self.id)},
-            )
-            return [ChatSession(**src) for src in srcs] if srcs else []
-        except Exception as e:
-            logger.error(
-                f"Error fetching chat sessions for notebook {self.id}: {str(e)}"
-            )
-            logger.exception(e)
-            raise DatabaseOperationError(e)
-
     async def get_delete_preview(self) -> Dict[str, Any]:
         """
         Get counts of items that would be affected by deleting this notebook.
@@ -682,23 +662,6 @@ class Note(ObjectModel):
                 title=self.title,
                 content=self.content[:100] if self.content else None,
             )
-
-
-class ChatSession(ObjectModel):
-    table_name: ClassVar[str] = "chat_session"
-    nullable_fields: ClassVar[set[str]] = {"model_override"}
-    title: Optional[str] = None
-    model_override: Optional[str] = None
-
-    async def relate_to_notebook(self, notebook_id: str) -> Any:
-        if not notebook_id:
-            raise InvalidInputError("Notebook ID must be provided")
-        return await self.relate("refers_to", notebook_id)
-
-    async def relate_to_source(self, source_id: str) -> Any:
-        if not source_id:
-            raise InvalidInputError("Source ID must be provided")
-        return await self.relate("refers_to", source_id)
 
 
 async def text_search(

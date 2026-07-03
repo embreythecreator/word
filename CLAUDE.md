@@ -4,15 +4,15 @@ This file provides architectural guidance for contributors working on this repo 
 
 ## Project Overview
 
-**Word** is a headless knowledge store — the angel architecture's memory organ. It is a fork of Open Notebook (an open-source Notebook LM alternative), decapitated per work order WO-B1: ingestion, chunking/embedding, notebooks/notes, citation-grounded search, and the podcast engine remain; the web UI and chat product surface are off the product surface; storage is Postgres+pgvector and background jobs run on procrastinate. Everything happens over a Ward-authenticated REST API on :5055.
+**Word** is a headless knowledge store — the angel architecture's memory organ. It is a fork of Open Notebook (an open-source Notebook LM alternative), decapitated per work order WO-B1: ingestion, chunking/embedding, notebooks/notes, citation-grounded search, and the podcast engine remain; the web UI and chat product surface are removed; storage is Postgres+pgvector and background jobs run on procrastinate. Everything happens over a Ward-authenticated REST API on :5055.
 
-**Read [WORD.md](WORD.md) first** — identity, quick start, API how-to, and the agent/integrator contract (stable vs unstable surface, invariants).
+**Read [WORD.md](WORD.md) first** — identity, quick start, API how-to, and the agent/integrator contract (stable vs removed surface, invariants).
 
 **Key Values**: Privacy-first, boring durable infrastructure, API-only surface, open-source transparency.
 
 ---
 
-## Three-Tier Architecture
+## Runtime Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -30,14 +30,11 @@ This file provides architectural guidance for contributors working on this repo 
 │         Database (Postgres + pgvector)                  │
 │         @ port 5432                                     │
 ├─────────────────────────────────────────────────────────┤
-│ - Records: Notebook, Source, Note, ChatSession, Credential│
+│ - Records: Notebook, Source, Note, Credential, Model     │
 │ - Relationships: source-to-notebook, note-to-source     │
 │ - pgvector embeddings for semantic search               │
 │ - procrastinate_jobs table (the job queue IS the DB)    │
 └─────────────────────────────────────────────────────────┘
-
-(frontend/ still exists in-repo but is OFF the product surface —
-upstream residue pending removal; do not build features on it.)
 ```
 
 ---
@@ -48,18 +45,10 @@ User documentation is at @docs/
 
 ## Tech Stack
 
-### Frontend (`frontend/`)
-- **Framework**: Next.js 16 (React 19)
-- **Language**: TypeScript
-- **State Management**: Zustand
-- **Data Fetching**: TanStack Query (React Query)
-- **Styling**: Tailwind CSS + Shadcn/ui
-- **Build Tool**: Webpack (via Next.js)
-- **i18n compatible**: All front-end changes must also consider the translation keys
-
 ### API Backend (`api/` + `open_notebook/`)
 - **Framework**: FastAPI 0.104+
 - **Language**: Python 3.11+
+- **API Prefix**: `/api/v1` canonical; `/api` mounted as a compatibility alias
 - **Workflows**: LangGraph state machines
 - **Database**: Postgres + pgvector (psycopg3, async)
 - **AI Providers**: Esperanto library (8+ providers: OpenAI, Anthropic, Google, Groq, Ollama, Mistral, DeepSeek, xAI)
@@ -89,7 +78,6 @@ User documentation is at @docs/
 
 ### 2. LangGraph Workflows
 - **source.py**: Content ingestion (extract → embed → save)
-- **chat.py**: Conversational agent with message history
 - **ask.py**: Search + synthesis (retrieve relevant sources → LLM)
 - **transformation.py**: Custom transformations on sources
 - All use `provision_langchain_model()` for smart model selection
@@ -108,8 +96,8 @@ User documentation is at @docs/
 - **Transactions**: Repo functions handle ACID operations
 
 ### 5. Authentication
-- **Current**: Simple password middleware (insecure, dev-only)
-- **Production**: Replace with OAuth/JWT (see CONFIGURATION.md)
+- **Current**: Ward/legacy bearer-token middleware; no token means auth is disabled
+- **Production**: Set `OPEN_NOTEBOOK_WARD_TOKEN` or another accepted bearer token and restrict CORS origins
 
 ---
 
@@ -117,22 +105,21 @@ User documentation is at @docs/
 
 ### API Startup
 - **Migrations run automatically** on startup; check logs for errors
-- **Must start API before UI**: UI depends on API for all data
 - **Postgres must be running**: API fails without database connection (`docker compose up -d postgres`)
 
-### Frontend-Backend Communication
-- **Base API URL**: Configured in `.env.local` (default: http://localhost:5055)
-- **CORS enabled**: Configured in `api/main.py` (allow all origins in dev)
+### API Access
+- **Canonical routes**: Use `/api/v1/*` for new integrations
+- **Compatibility routes**: `/api/*` remains mounted for existing Seraphiel Brain memory-provider calls
+- **CORS enabled**: Configured in `api/main.py`; set `CORS_ORIGINS` for production
 - **Rate limiting**: Not built-in; add at proxy layer for production
 
 ### LangGraph Workflows
-- **Blocking operations**: Chat/podcast workflows may take minutes; no timeout
-- **State persistence**: Uses SQLite checkpoint storage in `/data/sqlite-db/`
+- **Blocking operations**: Ask/podcast workflows may take minutes; no timeout
 - **Model fallback**: If primary model fails, falls back to cheaper/smaller model
 
 ### Podcast Generation
 - **Async job queue**: `podcast_service.py` submits jobs but doesn't wait
-- **Track status**: Use `/api/commands/jobs/{job_id}` to poll status
+- **Track status**: Use `/api/v1/commands/jobs/{job_id}` to poll status
 - **TTS failures**: Fall back to silent audio if speech synthesis fails
 
 ### Content Processing
@@ -146,7 +133,6 @@ User documentation is at @docs/
 
 See dedicated CLAUDE.md files for detailed guidance:
 
-- **[frontend/CLAUDE.md](frontend/CLAUDE.md)**: React/Next.js architecture, state management, API integration
 - **[api/CLAUDE.md](api/CLAUDE.md)**: FastAPI structure, service pattern, endpoint development
 - **[open_notebook/CLAUDE.md](open_notebook/CLAUDE.md)**: Backend core, domain models, LangGraph workflows, AI provisioning
 - **[open_notebook/domain/CLAUDE.md](open_notebook/domain/CLAUDE.md)**: Data models, repository pattern, search functions
@@ -213,4 +199,3 @@ See dedicated CLAUDE.md files for detailed guidance:
 - **Discord**: https://discord.gg/37XJPXfz2w
 - **Issues**: https://github.com/lfnovo/open-notebook/issues
 - **License**: MIT (see LICENSE)
-

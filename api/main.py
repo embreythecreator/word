@@ -15,7 +15,6 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from api.auth import PasswordAuthMiddleware
 from api.routers import (
     auth,
-    chat,
     config,
     context,
     credentials,
@@ -30,7 +29,6 @@ from api.routers import (
     podcasts,
     search,
     settings,
-    source_chat,
     sources,
     speaker_profiles,
     transformations,
@@ -164,7 +162,7 @@ if CORS_IS_DEFAULT_WILDCARD:
     logger.warning(
         "CORS_ORIGINS is not set — API accepts cross-origin requests from any "
         "origin (default: '*'). For production deployments, set CORS_ORIGINS to "
-        "your frontend origin(s), e.g. "
+        "your trusted client origin(s), e.g. "
         "CORS_ORIGINS=https://notebook.example.com"
     )
 else:
@@ -181,7 +179,9 @@ app.add_middleware(
         "/openapi.json",
         "/redoc",
         "/api/auth/status",
+        "/api/v1/auth/status",
         "/api/config",
+        "/api/v1/config",
     ],
 )
 
@@ -286,30 +286,40 @@ async def open_notebook_error_handler(request: Request, exc: OpenNotebookError):
     )
 
 
-# Include routers
-app.include_router(auth.router, prefix="/api", tags=["auth"])
-app.include_router(config.router, prefix="/api", tags=["config"])
-app.include_router(notebooks.router, prefix="/api", tags=["notebooks"])
-app.include_router(search.router, prefix="/api", tags=["search"])
-app.include_router(models.router, prefix="/api", tags=["models"])
-app.include_router(transformations.router, prefix="/api", tags=["transformations"])
-app.include_router(notes.router, prefix="/api", tags=["notes"])
-app.include_router(embedding.router, prefix="/api", tags=["embedding"])
-app.include_router(
-    embedding_rebuild.router, prefix="/api/embeddings", tags=["embeddings"]
-)
-app.include_router(settings.router, prefix="/api", tags=["settings"])
-app.include_router(context.router, prefix="/api", tags=["context"])
-app.include_router(sources.router, prefix="/api", tags=["sources"])
-app.include_router(insights.router, prefix="/api", tags=["insights"])
-app.include_router(commands_router.router, prefix="/api", tags=["commands"])
-app.include_router(podcasts.router, prefix="/api", tags=["podcasts"])
-app.include_router(episode_profiles.router, prefix="/api", tags=["episode-profiles"])
-app.include_router(speaker_profiles.router, prefix="/api", tags=["speaker-profiles"])
-app.include_router(chat.router, prefix="/api", tags=["chat"])
-app.include_router(source_chat.router, prefix="/api", tags=["source-chat"])
-app.include_router(credentials.router, prefix="/api", tags=["credentials"])
-app.include_router(languages.router, prefix="/api", tags=["languages"])
+# Include routers.
+#
+# /api/v1 is the canonical documented API. /api remains mounted as a
+# compatibility alias for existing Seraphiel Brain memory-provider calls.
+ROUTER_MOUNTS = [
+    (auth.router, "", ["auth"]),
+    (config.router, "", ["config"]),
+    (notebooks.router, "", ["notebooks"]),
+    (search.router, "", ["search"]),
+    (models.router, "", ["models"]),
+    (transformations.router, "", ["transformations"]),
+    (notes.router, "", ["notes"]),
+    (embedding.router, "", ["embedding"]),
+    (embedding_rebuild.router, "/embeddings", ["embeddings"]),
+    (settings.router, "", ["settings"]),
+    (context.router, "", ["context"]),
+    (sources.router, "", ["sources"]),
+    (insights.router, "", ["insights"]),
+    (commands_router.router, "", ["commands"]),
+    (podcasts.router, "", ["podcasts"]),
+    (episode_profiles.router, "", ["episode-profiles"]),
+    (speaker_profiles.router, "", ["speaker-profiles"]),
+    (credentials.router, "", ["credentials"]),
+    (languages.router, "", ["languages"]),
+]
+
+for router, path_suffix, tags in ROUTER_MOUNTS:
+    app.include_router(router, prefix=f"/api/v1{path_suffix}", tags=tags)
+    app.include_router(
+        router,
+        prefix=f"/api{path_suffix}",
+        tags=tags,
+        include_in_schema=False,
+    )
 
 
 @app.get("/")

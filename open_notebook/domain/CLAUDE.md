@@ -24,7 +24,7 @@ Two base classes support different persistence patterns: **ObjectModel** (mutabl
 
 ### notebook.py
 - **Notebook**: Research project container
-  - `get_sources()`, `get_notes()`, `get_chat_sessions()`: Navigate relationships
+  - `get_sources()`, `get_notes()`: Navigate relationships
   - `get_delete_preview()`: Returns counts of notes, exclusive sources, and shared sources that would be affected by deletion
   - `delete(delete_exclusive_sources)`: Cascade deletion - always deletes notes, optionally deletes exclusive sources, always unlinks all sources
 
@@ -39,7 +39,6 @@ Two base classes support different persistence patterns: **ObjectModel** (mutabl
   - `add_to_notebook()`: Link to notebook
 
 - **SourceInsight, SourceEmbedding**: Derived content models
-- **ChatSession**: Conversation container with optional model_override
 - **Asset**: File/URL reference helper
 
 - **Search functions**:

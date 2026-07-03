@@ -1,10 +1,10 @@
 # API Module
 
-FastAPI-based REST backend exposing services for notebooks, sources, notes, chat, podcasts, and AI model management.
+FastAPI-based REST backend exposing services for notebooks, sources, notes, search/ask, podcasts, and AI model management.
 
 ## Purpose
 
-FastAPI application serving three architectural layers: routes (HTTP endpoints), services (business logic), and models (request/response schemas). Integrates LangGraph workflows (chat, ask, source_chat), Postgres persistence, and AI providers via Esperanto.
+FastAPI application serving three architectural layers: routes (HTTP endpoints), services (business logic), and models (request/response schemas). Integrates LangGraph workflows (ask, source, transformations), Postgres persistence, and AI providers via Esperanto.
 
 ## Architecture Overview
 
@@ -21,7 +21,6 @@ FastAPI application serving three architectural layers: routes (HTTP endpoints),
 - Register all routers
 
 **Key services**:
-- `chat_service.py`: Invokes chat graph with messages, context
 - `podcast_service.py`: Orchestrates outline + transcript generation
 - `sources_service.py`: Content ingestion, vectorization, metadata
 - `notes_service.py`: Note creation, linking to sources/insights
@@ -37,7 +36,6 @@ FastAPI application serving three architectural layers: routes (HTTP endpoints),
 - **Auth middleware**: PasswordAuthMiddleware protects endpoints (password-based access control)
 
 ### Services (Business Logic)
-- **chat_service.py**: Invokes chat.py graph; handles message history via SqliteSaver
 - **podcast_service.py**: Generates outline (outline.jinja), then transcript (transcript.jinja) for episodes
 - **sources_service.py**: Ingests files/URLs (content_core), extracts text, vectorizes, saves to Postgres
 - **transformations_service.py**: Applies transformations via transformation.py graph
@@ -48,13 +46,11 @@ FastAPI application serving three architectural layers: routes (HTTP endpoints),
 
 ### Models (Schemas)
 - **models.py**: Pydantic schemas for request/response validation
-- Request bodies: ChatRequest, CreateNoteRequest, PodcastGenerationRequest, etc.
-- Response bodies: ChatResponse, NoteResponse, PodcastResponse, etc.
+- Request bodies: CreateNoteRequest, SearchRequest, PodcastGenerationRequest, etc.
+- Response bodies: NoteResponse, SearchResponse, PodcastResponse, etc.
 - Custom validators for enum fields, file paths, model references
 
 ### Routers
-- **routers/chat.py**: POST /chat
-- **routers/source_chat.py**: POST /source/{source_id}/chat
 - **routers/podcasts.py**: POST /podcasts, GET /podcasts/{id}, POST /podcasts/episodes/{id}/retry, etc.
 - **routers/notes.py**: POST /notes, GET /notes/{id}
 - **routers/sources.py**: POST /sources, GET /sources/{id}, DELETE /sources/{id}
@@ -80,7 +76,7 @@ FastAPI application serving three architectural layers: routes (HTTP endpoints),
 
 - `fastapi`: FastAPI app, routers, HTTPException
 - `pydantic`: Validation models with Field, field_validator
-- `open_notebook.graphs`: chat, ask, source_chat, source, transformation graphs
+- `open_notebook.graphs`: ask, source, transformation graphs
 - `open_notebook.database`: Postgres repository functions (repo_query, repo_create, repo_upsert)
 - `open_notebook.domain`: Notebook, Source, Note, SourceInsight models
 - `open_notebook.ai.provision`: provision_langchain_model() factory
@@ -96,7 +92,7 @@ FastAPI application serving three architectural layers: routes (HTTP endpoints),
 - **PasswordAuthMiddleware is basic**: Uses simple password check; production deployments should replace with OAuth/JWT
 - **No request rate limiting**: No built-in rate limiting; deployment must add via proxy/middleware
 - **Service state is stateless**: Services don't cache results; each request re-queries database/AI models
-- **Graph invocation is blocking**: chat/podcast workflows may take minutes; no timeout handling in services
+- **Graph invocation is blocking**: ask/podcast workflows may take minutes; no timeout handling in services
 - **Command job fire-and-forget**: podcast_service.py submits jobs but doesn't wait (async job queue pattern)
 - **Model override scoping**: Model config override via RunnableConfig is per-request only (not persistent)
 - **CORS open by default**: main.py CORS settings allow all origins (restrict before production)
@@ -125,12 +121,6 @@ FastAPI exception handlers map custom exception types from `open_notebook.except
 The `classify_error()` function maps raw exceptions from LLM providers/Esperanto/LangChain into the typed exceptions above with user-friendly messages. Used in all LangGraph graph nodes and SSE streaming handlers.
 
 **Flow**: Raw exception → keyword matching → `(ExceptionClass, user_message)` → raised → caught by global handler → HTTP response with descriptive message.
-
-### Frontend Integration
-
-The frontend `getApiErrorMessage()` helper (`lib/utils/error-handler.ts`) tries i18n mapping first, then falls back to displaying the backend's descriptive error message directly.
-
----
 
 ## How to Add New Endpoint
 
