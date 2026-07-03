@@ -1,28 +1,40 @@
 services:
-  surrealdb:
-    image: surrealdb/surrealdb:v2
-    volumes:
-      - ./surreal_data:/mydata
+  postgres:
+    image: pgvector/pgvector:pg16
     environment:
-      - SURREAL_EXPERIMENTAL_GRAPHQL=true
+      - POSTGRES_USER=${POSTGRES_USER:-open_notebook}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-open_notebook}
+      - POSTGRES_DB=${POSTGRES_DB:-open_notebook}
     ports:
-      - "8000:8000"
-    command: start --log info --user root --pass root rocksdb:/mydata/mydatabase.db
-    pull_policy: always
-    user: root
+      - "5432:5432"
+    volumes:
+      - ./postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-open_notebook} -d ${POSTGRES_DB:-open_notebook}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     restart: always
+    pull_policy: always
+
   open_notebook:
     build:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "8502:8502"
       - "5055:5055"
     env_file:
       - ./docker.env
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-open_notebook}:${POSTGRES_PASSWORD:-open_notebook}@postgres:5432/${POSTGRES_DB:-open_notebook}
+      - OPEN_NOTEBOOK_EMBEDDING_DIMENSION=${OPEN_NOTEBOOK_EMBEDDING_DIMENSION:-1536}
     depends_on:
-      - surrealdb
+      postgres:
+        condition: service_healthy
     volumes:
       - ./notebook_data:/app/data
     restart: always
-    

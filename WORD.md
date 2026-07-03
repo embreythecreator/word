@@ -77,25 +77,29 @@ BASE=http://localhost:5055
 ```
 
 **The full interactive reference lives at `http://localhost:5055/docs`** —
-77 routes, live-testable from the browser. What follows is the 20% you'll
-use 80% of the time.
+live-testable from the browser. What follows is the 20% you'll use 80% of
+the time.
+
+`/api/v1` is the canonical documented API prefix. The older `/api` prefix
+remains mounted as a compatibility alias for existing Seraphiel Brain memory
+provider calls.
 
 ### Notebooks — containers for everything
 
 ```bash
 # create
-curl -X POST $BASE/api/notebooks -H "$AUTH" -H 'Content-Type: application/json' \
+curl -X POST $BASE/api/v1/notebooks -H "$AUTH" -H 'Content-Type: application/json' \
   -d '{"name": "Research", "description": "papers and links"}'
 # → {"id": "notebook:abc...", ...}
 
 # list
-curl $BASE/api/notebooks -H "$AUTH"
+curl $BASE/api/v1/notebooks -H "$AUTH"
 ```
 
 ### Notes — write things down
 
 ```bash
-curl -X POST $BASE/api/notes -H "$AUTH" -H 'Content-Type: application/json' \
+curl -X POST $BASE/api/v1/notes -H "$AUTH" -H 'Content-Type: application/json' \
   -d '{"title": "Meeting outcome", "content": "We chose Postgres.",
        "note_type": "human", "notebook_id": "notebook:abc..."}'
 ```
@@ -108,28 +112,28 @@ its embedding job is queued.
 
 ```bash
 # a web page
-curl -X POST $BASE/api/sources/json -H "$AUTH" -H 'Content-Type: application/json' \
+curl -X POST $BASE/api/v1/sources/json -H "$AUTH" -H 'Content-Type: application/json' \
   -d '{"type": "link", "url": "https://example.com/article",
        "notebooks": ["notebook:abc..."]}'
 
 # pasted text
-curl -X POST $BASE/api/sources/json -H "$AUTH" -H 'Content-Type: application/json' \
+curl -X POST $BASE/api/v1/sources/json -H "$AUTH" -H 'Content-Type: application/json' \
   -d '{"type": "text", "content": "raw text to index...",
        "title": "My dump", "notebooks": ["notebook:abc..."]}'
 
 # a file (multipart upload)
-curl -X POST $BASE/api/sources -H "$AUTH" \
+curl -X POST $BASE/api/v1/sources -H "$AUTH" \
   -F 'type=upload' -F 'notebooks=["notebook:abc..."]' \
   -F 'file=@paper.pdf'
 
 # processing happens in the background — check on it:
-curl $BASE/api/sources/<source:id>/status -H "$AUTH"
+curl $BASE/api/v1/sources/<source:id>/status -H "$AUTH"
 ```
 
 ### Search — get it back
 
 ```bash
-curl -X POST $BASE/api/search -H "$AUTH" -H 'Content-Type: application/json' \
+curl -X POST $BASE/api/v1/search -H "$AUTH" -H 'Content-Type: application/json' \
   -d '{"query": "postgres decision", "type": "text", "limit": 10,
        "search_sources": true, "search_notes": true}'
 ```
@@ -142,14 +146,14 @@ Two modes:
   configured first (below). Finds "database choice rationale" from
   "postgres decision".
 
-`POST /api/search/ask` goes further: retrieval + an LLM-composed answer
-with citations (needs chat + embedding models configured).
+`POST /api/v1/search/ask` goes further: retrieval + an LLM-composed answer
+with citations (needs language + embedding models configured).
 
 ### Jobs — the background ledger
 
 ```bash
-curl $BASE/api/commands/jobs -H "$AUTH"                 # recent jobs
-curl $BASE/api/commands/jobs/<command:id> -H "$AUTH"    # one job's status
+curl $BASE/api/v1/commands/jobs -H "$AUTH"                 # recent jobs
+curl $BASE/api/v1/commands/jobs/<command:id> -H "$AUTH"    # one job's status
 ```
 
 Statuses: `queued → running → completed | failed`. A failed embedding job
@@ -158,22 +162,22 @@ never breaks the thing that queued it — the note/source is already saved.
 ### Podcasts — a notebook, spoken
 
 ```bash
-curl -X POST $BASE/api/podcasts/generate -H "$AUTH" -H 'Content-Type: application/json' \
+curl -X POST $BASE/api/v1/podcasts/generate -H "$AUTH" -H 'Content-Type: application/json' \
   -d '{"notebook_id": "notebook:abc...", "episode_profile": "..."}'
 ```
 
 Needs TTS provider credentials. Episode/speaker profiles are managed under
-`/api/episode-profiles` and `/api/speaker-profiles`.
+`/api/v1/episode-profiles` and `/api/v1/speaker-profiles`.
 
 ### AI models (for vector search, ask, podcasts, transformations)
 
 Word does no AI by itself until you hand it credentials:
 
 ```bash
-curl -X POST $BASE/api/credentials -H "$AUTH" -H 'Content-Type: application/json' \
+curl -X POST $BASE/api/v1/credentials -H "$AUTH" -H 'Content-Type: application/json' \
   -d '{"provider": "openai", "api_key": "sk-..."}'
-curl $BASE/api/models/providers -H "$AUTH"       # what's usable now
-curl -X POST $BASE/api/models/auto-assign -H "$AUTH"   # sensible defaults
+curl $BASE/api/v1/models/providers -H "$AUTH"       # what's usable now
+curl -X POST $BASE/api/v1/models/auto-assign -H "$AUTH"   # sensible defaults
 ```
 
 Text search, notebooks, notes, and raw source storage all work with **zero**
@@ -199,7 +203,8 @@ seraphiel memory setup     # choose: word
 What flows where: the Brain's session context stays local to the Brain;
 durable facts (its MEMORY.md/USER.md writes and explicit saves) land here
 as `ai` notes in the memory notebook; recall happens per turn through
-`POST /api/search`. If Word is down the Brain queues writes locally and
+`POST /api/search` for compatibility. New integrations should use
+`POST /api/v1/search`. If Word is down the Brain queues writes locally and
 replays them — losing Word's uptime never loses a memory.
 
 ---
@@ -213,7 +218,7 @@ replays them — losing Word's uptime never loses a memory.
   service) returns.
 - **Migrations** live in `open_notebook/database/migrations/*.sql`, run
   idempotently at API startup, and are tracked in the database.
-- **Auth modes**: token set → every `/api/*` route 401s without it
+- **Auth modes**: token set → every `/api/*` and `/api/v1/*` route 401s without it
   (constant-time comparison, `*_FILE` Docker-secret variants supported).
   No token → open. The legacy `OPEN_NOTEBOOK_PASSWORD` still works as a
   fallback token for local setups.
@@ -223,14 +228,14 @@ replays them — losing Word's uptime never loses a memory.
 
 ## Current status & deferred work
 
-Shipped (WO-B1 phase 1): Postgres+pgvector storage · procrastinate job
-runner · Ward bearer auth · UI removed from the product surface (compose
-exposes only :5055).
+Shipped (WO-B1 phase 2): Postgres+pgvector storage · procrastinate job
+runner · Ward bearer auth · `/api/v1` canonical API prefix with `/api`
+compatibility alias · headless default Docker image · frontend directory
+deleted · chat and source-chat product surfaces removed.
 
-Still in the codebase but **off the product surface**, pending a later
-phase: the chat endpoints (`/api/chat/*`, `/api/sources/*/chat/*`), the
-Esperanto multi-provider layer, and the `frontend/` directory. Treat them
-as upstream residue, not API surface — they may be removed without notice.
+Deliberately retained: Esperanto and the AI model manager, because
+embeddings, podcasts, transformations, and citation-grounded Ask all depend
+on the multi-provider model layer.
 
 ---
 
@@ -244,14 +249,18 @@ api:
   base: http://127.0.0.1:5055       # co-located default; Ward fronts anything remote
   auth: bearer                       # OPEN_NOTEBOOK_WARD_TOKEN; absent token = auth off (local only)
   reference: /docs                   # OpenAPI, source of truth for shapes
+  canonical_prefix: /api/v1
+  compatibility_prefix: /api         # kept for existing Seraphiel Brain provider calls
   stable_surface:                    # integrate against these
     - /health
-    - /api/notebooks*
-    - /api/notes*
-    - /api/sources*
-    - /api/search
-    - /api/commands/jobs*
-  unstable_surface:                  # upstream residue, may vanish
+    - /api/v1/notebooks*
+    - /api/v1/notes*
+    - /api/v1/sources*
+    - /api/v1/search
+    - /api/v1/commands/jobs*
+  removed_surface:
+    - /api/v1/chat*
+    - /api/v1/sources/*/chat*
     - /api/chat*
     - /api/sources/*/chat*
 storage: postgres+pgvector           # single database, DATABASE_URL
