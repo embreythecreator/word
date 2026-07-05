@@ -119,6 +119,36 @@ def clean_thinking_content(content: str) -> str:
     return cleaned_content
 
 
+# WO-D1: matches opening/closing retrieved-content tag lookalikes (any case,
+# stray whitespace, attributes) so stored records cannot break out of the fence.
+_RETRIEVED_FENCE_BREAKOUT = re.compile(
+    r"</?\s*retrieved-content\b[^>]*>", re.IGNORECASE
+)
+
+
+def fence_retrieved_results(results) -> str:
+    """Wrap retrieved records in delimiter fences for LLM prompts.
+
+    Each record becomes a <retrieved-content id=... provenance=...> block.
+    Tag lookalikes inside record text are stripped first so content can't
+    escape its fence and impersonate instructions (WO-D1).
+    """
+    blocks = []
+    for r in results or []:
+        rid = str(r.get("id") or "")
+        provenance = str(r.get("provenance") or "ingested-external")
+        title = str(r.get("title") or "")
+        content = str(r.get("content") or "")
+        body = f"{title}\n{content}" if title else content
+        body = _RETRIEVED_FENCE_BREAKOUT.sub("", body).strip()
+        blocks.append(
+            f'<retrieved-content id="{rid}" provenance="{provenance}">\n'
+            f"{body}\n"
+            f"</retrieved-content>"
+        )
+    return "\n\n".join(blocks)
+
+
 def extract_text_content(content) -> str:
     """Extract text from LLM response content.
 

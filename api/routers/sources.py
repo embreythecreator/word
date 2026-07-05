@@ -29,7 +29,7 @@ from api.models import (
 from commands.source_commands import SourceProcessingInput, process_source_command
 from open_notebook.config import UPLOADS_FOLDER
 from open_notebook.database.repository import ensure_record_id, repo_query
-from open_notebook.domain.notebook import Asset, Notebook, Source
+from open_notebook.domain.notebook import PROVENANCE_VALUES, Asset, Notebook, Source
 from open_notebook.domain.transformation import Transformation
 from open_notebook.exceptions import InvalidInputError, NotFoundError
 from open_notebook.jobs import submit_command
@@ -194,7 +194,7 @@ async def get_sources(
             # Query sources for specific notebook and left-join command metadata.
             query = f"""
                 SELECT
-                    s.id, s.asset, s.created, s.title, s.updated, s.topics, s.command,
+                    s.id, s.asset, s.created, s.title, s.updated, s.topics, s.command, s.provenance,
                     (SELECT count(*) FROM source_insight si WHERE si.source = s.id) AS insights_count,
                     EXISTS(SELECT 1 FROM source_embedding se WHERE se.source = s.id) AS embedded,
                     c.status AS command_status,
@@ -219,7 +219,7 @@ async def get_sources(
             # Query all sources and left-join command metadata.
             query = f"""
                 SELECT
-                    s.id, s.asset, s.created, s.title, s.updated, s.topics, s.command,
+                    s.id, s.asset, s.created, s.title, s.updated, s.topics, s.command, s.provenance,
                     (SELECT count(*) FROM source_insight si WHERE si.source = s.id) AS insights_count,
                     EXISTS(SELECT 1 FROM source_embedding se WHERE se.source = s.id) AS embedded,
                     c.status AS command_status,
@@ -293,6 +293,7 @@ async def get_sources(
                     embedded=row.get("embedded", False),
                     embedded_chunks=0,  # Not needed in list view
                     insights_count=row.get("insights_count", 0),
+                    provenance=row.get("provenance"),
                     created=str(row["created"]),
                     updated=str(row["updated"]),
                     # Status fields from fetched command
@@ -389,6 +390,16 @@ async def create_source(
                     status_code=404, detail=f"Transformation {trans_id} not found"
                 )
 
+        # Validate provenance (None -> domain default: ingested-external)
+        if (
+            source_data.provenance is not None
+            and source_data.provenance not in PROVENANCE_VALUES
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail=f"provenance must be one of {', '.join(PROVENANCE_VALUES)}",
+            )
+
         # Branch based on processing mode
         if source_data.async_processing:
             # ASYNC PATH: Create source record first, then queue command
@@ -407,6 +418,7 @@ async def create_source(
                 title=source_data.title or "Processing...",
                 topics=[],
                 asset=source_asset,
+                provenance=source_data.provenance,  # type: ignore[arg-type]
             )
             await source.save()
 
@@ -450,6 +462,7 @@ async def create_source(
                     full_text=None,  # Will be populated after processing
                     embedded=False,  # Will be updated after processing
                     embedded_chunks=0,
+                    provenance=source.provenance,
                     created=str(source.created),
                     updated=str(source.updated),
                     command_id=command_id,
@@ -483,6 +496,7 @@ async def create_source(
                 source = Source(
                     title=source_data.title or "Processing...",
                     topics=[],
+                    provenance=source_data.provenance,  # type: ignore[arg-type]
                 )
                 await source.save()
 
@@ -548,6 +562,7 @@ async def create_source(
                     full_text=processed_source.full_text,
                     embedded=embedded_chunks > 0,
                     embedded_chunks=embedded_chunks,
+                    provenance=processed_source.provenance,
                     created=str(processed_source.created),
                     updated=str(processed_source.updated),
                     # No command_id or status for sync processing (legacy behavior)
@@ -681,6 +696,7 @@ async def get_source(source_id: str):
             embedded=embedded_chunks > 0,
             embedded_chunks=embedded_chunks,
             file_available=_is_source_file_available(source),
+            provenance=source.provenance,
             created=str(source.created),
             updated=str(source.updated),
             # Status fields
@@ -804,6 +820,14 @@ async def update_source(source_id: str, source_update: SourceUpdate):
             source.title = source_update.title
         if source_update.topics is not None:
             source.topics = source_update.topics
+        if source_update.provenance is not None:
+            if source_update.provenance in PROVENANCE_VALUES:
+                source.provenance = source_update.provenance  # type: ignore[assignment]
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"provenance must be one of {', '.join(PROVENANCE_VALUES)}",
+                )
 
         await source.save()
 
@@ -821,6 +845,7 @@ async def update_source(source_id: str, source_update: SourceUpdate):
             full_text=source.full_text,
             embedded=embedded_chunks > 0,
             embedded_chunks=embedded_chunks,
+            provenance=source.provenance,
             created=str(source.created),
             updated=str(source.updated),
         )
@@ -937,6 +962,7 @@ async def retry_source_processing(source_id: str):
                 full_text=source.full_text,
                 embedded=embedded_chunks > 0,
                 embedded_chunks=embedded_chunks,
+                provenance=source.provenance,
                 created=str(source.created),
                 updated=str(source.updated),
                 command_id=command_id,

@@ -104,9 +104,11 @@ curl -X POST $BASE/api/v1/notes -H "$AUTH" -H 'Content-Type: application/json' \
        "note_type": "human", "notebook_id": "notebook:abc..."}'
 ```
 
-`note_type` is `"human"` or `"ai"` — a provenance tag, not a behavior
-switch. The response includes a `command_id`: the note is saved instantly,
-its embedding job is queued.
+`note_type` is `"human"` or `"ai"` — a behavior-neutral origin tag. Each
+note also carries a security `provenance` (`user-authored` /
+`agent-distilled` / `ingested-external`), derived from `note_type` when
+you don't set it explicitly. The response includes a `command_id`: the
+note is saved instantly, its embedding job is queued.
 
 ### Sources — feed it knowledge
 
@@ -268,9 +270,13 @@ jobs: procrastinate                  # same database; submission never requires 
 invariants:
   - write endpoints must succeed with the worker down (job = DB insert)
   - id format "table:hex" (notebook:…, note:…, source:…, command:…) is load-bearing
-  - note_type ∈ {human, ai} is provenance and must be preserved
-  - external/ingested content is untrusted: consumers scan/delimit before
-    prompting with it (the Brain's memory manager does this centrally)
+  - note_type ∈ {human, ai} is load-bearing and must be preserved
+  - every note/source carries provenance ∈ {user-authored, agent-distilled,
+    ingested-external} (WO-D1); notes derive it from note_type when omitted,
+    sources default to ingested-external; search results return it
+  - ingested-external content is untrusted; Word fences retrieved records in
+    <retrieved-content id=… provenance=…> blocks before its own ask prompting,
+    and the Brain's memory manager scans recalled Word content at load
 rules_for_agents:
   - do not resurrect the UI/chat surface without a work order
   - schema changes go through open_notebook/database/migrations/*.sql, never ad-hoc DDL

@@ -88,6 +88,7 @@ class SourcesService:
                 )
                 if source_data["asset"]
                 else None,
+                provenance=source_data.get("provenance"),
             )
             source.id = source_data["id"]
             source.created = source_data["created"]
@@ -116,6 +117,7 @@ class SourcesService:
             )
             if source_data["asset"]
             else None,
+            provenance=source_data.get("provenance"),
         )
         source.id = source_data["id"]
         source.created = source_data["created"]
@@ -189,6 +191,7 @@ class SourcesService:
             )
             if response_data.get("asset")
             else None,
+            provenance=response_data.get("provenance"),
         )
         source.id = response_data["id"]
         source.created = response_data["created"]

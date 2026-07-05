@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 
 from api.models import NoteCreate, NoteResponse, NoteUpdate
-from open_notebook.domain.notebook import Note
+from open_notebook.domain.notebook import PROVENANCE_VALUES, Note
 from open_notebook.exceptions import InvalidInputError, NotFoundError
 
 router = APIRouter()
@@ -32,6 +32,7 @@ async def get_notes(
                 title=note.title,
                 content=note.content,
                 note_type=note.note_type,
+                provenance=note.provenance,
                 created=str(note.created),
                 updated=str(note.updated),
             )
@@ -73,10 +74,21 @@ async def create_note(note_data: NoteCreate):
                 status_code=400, detail="note_type must be 'human' or 'ai'"
             )
 
+        # Validate provenance (None -> derived from note_type by the domain model)
+        if (
+            note_data.provenance is not None
+            and note_data.provenance not in PROVENANCE_VALUES
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail=f"provenance must be one of {', '.join(PROVENANCE_VALUES)}",
+            )
+
         new_note = Note(
             title=title,
             content=note_data.content,
             note_type=note_type,
+            provenance=note_data.provenance,  # type: ignore[arg-type]
         )
         command_id = await new_note.save()
 
@@ -93,6 +105,7 @@ async def create_note(note_data: NoteCreate):
             title=new_note.title,
             content=new_note.content,
             note_type=new_note.note_type,
+            provenance=new_note.provenance,
             created=str(new_note.created),
             updated=str(new_note.updated),
             command_id=str(command_id) if command_id else None,
@@ -119,6 +132,7 @@ async def get_note(note_id: str):
             title=note.title,
             content=note.content,
             note_type=note.note_type,
+            provenance=note.provenance,
             created=str(note.created),
             updated=str(note.updated),
         )
@@ -149,6 +163,14 @@ async def update_note(note_id: str, note_update: NoteUpdate):
                 raise HTTPException(
                     status_code=400, detail="note_type must be 'human' or 'ai'"
                 )
+        if note_update.provenance is not None:
+            if note_update.provenance in PROVENANCE_VALUES:
+                note.provenance = note_update.provenance  # type: ignore[assignment]
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"provenance must be one of {', '.join(PROVENANCE_VALUES)}",
+                )
 
         command_id = await note.save()
 
@@ -157,6 +179,7 @@ async def update_note(note_id: str, note_update: NoteUpdate):
             title=note.title,
             content=note.content,
             note_type=note.note_type,
+            provenance=note.provenance,
             created=str(note.created),
             updated=str(note.updated),
             command_id=str(command_id) if command_id else None,

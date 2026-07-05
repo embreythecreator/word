@@ -178,12 +178,20 @@ class NoteCreate(BaseModel):
     notebook_id: Optional[str] = Field(
         None, description="Notebook ID to add the note to"
     )
+    provenance: Optional[str] = Field(
+        None,
+        description="Security provenance: user-authored, agent-distilled, or ingested-external (derived from note_type when omitted)",
+    )
 
 
 class NoteUpdate(BaseModel):
     title: Optional[str] = Field(None, description="Note title")
     content: Optional[str] = Field(None, description="Note content")
     note_type: Optional[str] = Field(None, description="Type of note (human, ai)")
+    provenance: Optional[str] = Field(
+        None,
+        description="Security provenance: user-authored, agent-distilled, or ingested-external",
+    )
 
 
 class NoteResponse(BaseModel):
@@ -191,6 +199,7 @@ class NoteResponse(BaseModel):
     title: Optional[str]
     content: Optional[str]
     note_type: Optional[str]
+    provenance: Optional[str] = None
     created: str
     updated: str
     command_id: Optional[str] = None
@@ -304,6 +313,10 @@ class SourceCreate(BaseModel):
     async_processing: bool = Field(
         False, description="Whether to process source asynchronously"
     )
+    provenance: Optional[str] = Field(
+        None,
+        description="Security provenance: user-authored, agent-distilled, or ingested-external (defaults to ingested-external)",
+    )
 
     @model_validator(mode="after")
     def validate_notebook_fields(self):
@@ -328,6 +341,10 @@ class SourceCreate(BaseModel):
 class SourceUpdate(BaseModel):
     title: Optional[str] = Field(None, description="Source title")
     topics: Optional[List[str]] = Field(None, description="Source topics")
+    provenance: Optional[str] = Field(
+        None,
+        description="Security provenance: user-authored, agent-distilled, or ingested-external",
+    )
 
 
 class SourceResponse(BaseModel):
@@ -339,6 +356,7 @@ class SourceResponse(BaseModel):
     embedded: bool
     embedded_chunks: int
     file_available: Optional[bool] = None
+    provenance: Optional[str] = None
     created: str
     updated: str
     # New fields for async processing
@@ -360,6 +378,7 @@ class SourceListResponse(BaseModel):
     created: str
     updated: str
     file_available: Optional[bool] = None
+    provenance: Optional[str] = None
     # Status fields for async processing
     command_id: Optional[str] = None
     status: Optional[str] = None

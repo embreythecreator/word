@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any, ClassVar, Dict, List, Literal, Optional, Tuple, Union
 
 from loguru import logger
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from open_notebook.database.repository import RecordID, ensure_record_id, repo_query
 from open_notebook.domain.base import ObjectModel
@@ -282,6 +282,24 @@ class Notebook(ObjectModel):
             raise DatabaseOperationError(f"Failed to delete notebook: {e}")
 
 
+# WO-D1: security classification consumers scan/delimit by. note_type stays
+# the human/ai product marker; provenance is the trust class.
+ProvenanceLiteral = Literal["user-authored", "agent-distilled", "ingested-external"]
+PROVENANCE_VALUES: Tuple[str, ...] = (
+    "user-authored",
+    "agent-distilled",
+    "ingested-external",
+)
+
+
+def derive_note_provenance(note_type: Optional[str]) -> str:
+    if note_type == "human":
+        return "user-authored"
+    if note_type == "ai":
+        return "agent-distilled"
+    return "ingested-external"
+
+
 class Asset(BaseModel):
     file_path: Optional[str] = None
     url: Optional[str] = None
@@ -351,9 +369,16 @@ class Source(ObjectModel):
     title: Optional[str] = None
     topics: Optional[List[str]] = Field(default_factory=list)
     full_text: Optional[str] = None
+    provenance: Optional[ProvenanceLiteral] = None
     command: Optional[Union[str, RecordID]] = Field(
         default=None, description="Link to background processing job"
     )
+
+    @model_validator(mode="after")
+    def _default_provenance(self):
+        if self.provenance is None:
+            self.provenance = "ingested-external"
+        return self
 
     @field_validator("command", mode="before")
     @classmethod
@@ -613,6 +638,7 @@ class Note(ObjectModel):
     title: Optional[str] = None
     note_type: Optional[Literal["human", "ai"]] = None
     content: Optional[str] = None
+    provenance: Optional[ProvenanceLiteral] = None
 
     @field_validator("content")
     @classmethod
@@ -620,6 +646,12 @@ class Note(ObjectModel):
         if v is not None and not v.strip():
             raise InvalidInputError("Note content cannot be empty")
         return v
+
+    @model_validator(mode="after")
+    def _derive_provenance(self):
+        if self.provenance is None:
+            self.provenance = derive_note_provenance(self.note_type)
+        return self
 
     async def save(self) -> Optional[str]:
         """
@@ -739,9 +771,13 @@ async def text_search(
                     AND to_tsvector('english', coalesce(content, ''))
                         @@ plainto_tsquery('english', $keyword)
             )
-            SELECT item_id AS id, item_id, max(relevance) AS relevance
-            FROM hits
-            GROUP BY item_id
+            SELECT h.item_id AS id, h.item_id, max(h.relevance) AS relevance,
+                   coalesce(s.title, n.title) AS title,
+                   coalesce(s.provenance, n.provenance, 'ingested-external') AS provenance
+            FROM hits h
+            LEFT JOIN source s ON s.id = h.item_id
+            LEFT JOIN note n ON n.id = h.item_id
+            GROUP BY h.item_id, s.title, n.title, s.provenance, n.provenance
             ORDER BY relevance DESC
             LIMIT $results
             """,
@@ -803,12 +839,25 @@ async def vector_search(
                 SELECT id AS item_id, content, 1 - (embedding <=> $embed) AS similarity
                 FROM note
                 WHERE $note AND embedding IS NOT NULL
+            ),
+            ranked AS (
+                SELECT item_id, content, similarity,
+                       row_number() OVER (
+                           PARTITION BY item_id ORDER BY similarity DESC
+                       ) AS rn,
+                       max(similarity) OVER (PARTITION BY item_id) AS best
+                FROM hits
+                WHERE similarity >= $minimum_score
             )
-            SELECT item_id AS id, item_id, max(similarity) AS similarity
-            FROM hits
-            WHERE similarity >= $minimum_score
-            GROUP BY item_id
-            ORDER BY similarity DESC
+            SELECT r.item_id AS id, r.item_id, r.best AS similarity,
+                   r.content AS content,
+                   coalesce(s.title, n.title) AS title,
+                   coalesce(s.provenance, n.provenance, 'ingested-external') AS provenance
+            FROM ranked r
+            LEFT JOIN source s ON s.id = r.item_id
+            LEFT JOIN note n ON n.id = r.item_id
+            WHERE r.rn = 1
+            ORDER BY r.best DESC
             LIMIT $results
             """,
             {

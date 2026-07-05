@@ -14,7 +14,10 @@ from open_notebook.domain.notebook import vector_search
 from open_notebook.exceptions import OpenNotebookError
 from open_notebook.utils import clean_thinking_content
 from open_notebook.utils.error_classifier import classify_error
-from open_notebook.utils.text_utils import extract_text_content
+from open_notebook.utils.text_utils import (
+    extract_text_content,
+    fence_retrieved_results,
+)
 
 
 class SubGraphState(TypedDict):
@@ -104,7 +107,8 @@ async def provide_answer(state: SubGraphState, config: RunnableConfig) -> dict:
         results = await vector_search(state["term"], 10, True, True)
         if len(results) == 0:
             return {"answers": []}
-        payload["results"] = results
+        # WO-D1: retrieved records are untrusted; fence before prompting.
+        payload["results"] = fence_retrieved_results(results)
         ids = [r["id"] for r in results]
         payload["ids"] = ids
         system_prompt = Prompter(prompt_template="ask/query_process").render(data=payload)  # type: ignore[arg-type]
