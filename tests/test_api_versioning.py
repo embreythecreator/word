@@ -30,10 +30,16 @@ def test_api_v1_and_api_alias_mount_same_notebooks_router():
     assert v1_response.json() == alias_response.json() == rows
 
 
-def test_removed_chat_routes_are_not_mounted():
+def test_chat_routes_are_mounted_on_both_prefixes():
+    """WO-W1 re-heads Word: chat is reachable again, on v1 and the alias.
+
+    Reverses the WO-B1 decapitation assertion that these routes stay 404.
+    """
     from api.main import app
 
-    client = TestClient(app)
+    paths = {route.path for route in app.routes}
 
-    assert client.get("/api/v1/chat/sessions").status_code == 404
-    assert client.get("/api/chat/sessions").status_code == 404
+    assert "/api/v1/chat/sessions" in paths
+    assert "/api/chat/sessions" in paths
+    assert "/api/v1/chat/execute" in paths
+    assert "/api/v1/sources/{source_id}/chat/sessions" in paths

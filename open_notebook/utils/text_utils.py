@@ -149,6 +149,40 @@ def fence_retrieved_results(results) -> str:
     return "\n\n".join(blocks)
 
 
+def fence_context_payload(context) -> str:
+    """Fence a chat context payload ({"sources": [...], "notes": [...]}).
+
+    Chat context is user-selected rather than vector-retrieved, but the bodies
+    are the same ingested records the ask graph fences, so they get the same
+    treatment (WO-D1). get_context() dicts carry no provenance and spell source
+    bodies as full_text/insights, so flatten to the retrieved-record shape and
+    let provenance default to the least-trusted value.
+    """
+    if not isinstance(context, dict):
+        return fence_retrieved_results(context if isinstance(context, list) else [])
+
+    records = []
+    for source in context.get("sources") or []:
+        if not isinstance(source, dict):
+            continue
+        parts = [str(source.get("full_text") or "")]
+        for insight in source.get("insights") or []:
+            if isinstance(insight, dict) and insight.get("content"):
+                parts.append(str(insight["content"]))
+        records.append(
+            {
+                "id": source.get("id"),
+                "title": source.get("title"),
+                "content": "\n\n".join(p for p in parts if p.strip()),
+                "provenance": source.get("provenance"),
+            }
+        )
+    for note in context.get("notes") or []:
+        if isinstance(note, dict):
+            records.append(note)
+    return fence_retrieved_results(records)
+
+
 def extract_text_content(content) -> str:
     """Extract text from LLM response content.
 

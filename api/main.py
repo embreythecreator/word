@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from api.auth import PasswordAuthMiddleware
 from api.routers import (
     auth,
+    chat,
     config,
     context,
     credentials,
@@ -29,6 +30,7 @@ from api.routers import (
     podcasts,
     search,
     settings,
+    source_chat,
     sources,
     speaker_profiles,
     transformations,
@@ -310,6 +312,8 @@ ROUTER_MOUNTS = [
     (speaker_profiles.router, "", ["speaker-profiles"]),
     (credentials.router, "", ["credentials"]),
     (languages.router, "", ["languages"]),
+    (chat.router, "", ["chat"]),
+    (source_chat.router, "", ["source-chat"]),
 ]
 
 for router, path_suffix, tags in ROUTER_MOUNTS:
