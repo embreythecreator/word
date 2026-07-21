@@ -36,10 +36,7 @@ export const useThemeStore = create<ThemeState>()(
         return 'light'
       },
       
-      getEffectiveTheme: () => {
-        const { theme } = get()
-        return theme === 'system' ? get().getSystemTheme() : theme
-      }
+      getEffectiveTheme: () => get().getSystemTheme()
     }),
     {
       name: 'theme-storage',

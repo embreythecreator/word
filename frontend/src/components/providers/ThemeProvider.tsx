@@ -25,7 +25,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     root.setAttribute('data-theme', effectiveTheme)
 
     // Listen for system theme changes when using system preference
-    if (theme === 'system') {
+    {
       const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
       
       const handleChange = () => {

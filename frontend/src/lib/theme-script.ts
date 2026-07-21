@@ -4,7 +4,7 @@ export const themeScript = `
   try {
     var theme = JSON.parse(localStorage.getItem('theme-storage') || '{}').state?.theme || 'system';
     var systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    var effectiveTheme = theme === 'system' ? (systemPrefersDark ? 'dark' : 'light') : theme;
+    var effectiveTheme = systemPrefersDark ? 'dark' : 'light';
     
     document.documentElement.classList.remove('light', 'dark');
     document.documentElement.classList.add(effectiveTheme);
