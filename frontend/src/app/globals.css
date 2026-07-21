@@ -41,73 +41,82 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/* WO-W4 — Seraphiel White/Black Void reskin. Mono ink + ONE gold accent
+   (angel/seraphiel.css canon: #eec300 phosphor on black, #8b5e00 bronze on
+   paper, #CD7F32 aged bronze, #E61919 hazard). No blue anywhere. Flat: the
+   gold budget is spent on primary actions; structure stays ink. */
 :root {
-  --radius: 0.65rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.623 0.214 259.815);
-  --primary-foreground: oklch(0.97 0.014 254.604);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.21 0.006 285.885);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.623 0.214 259.815);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: oklch(0.623 0.214 259.815);
-  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
-  --sidebar-accent: oklch(0.92 0.01 286.375);
-  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.623 0.214 259.815);
+  --radius: 0rem;
+  --background: #ffffff;
+  --foreground: #111111;
+  --card: #ffffff;
+  --card-foreground: #111111;
+  --popover: #ffffff;
+  --popover-foreground: #111111;
+  /* Light-mode gold matches Face canon (angel/seraphiel.css): #b8860b reads
+     gold on paper where the old #c99700/#8b5e00 bronzes read brown. */
+  --primary: #b8860b;
+  --primary-foreground: #111111;
+  --secondary: #f2f2f0;
+  --secondary-foreground: #111111;
+  --muted: #f2f2f0;
+  --muted-foreground: #6b6b6b;
+  --accent: #f2f2f0;
+  --accent-foreground: #111111;
+  --destructive: #E61919;
+  /* Flat/minimalist: no border lines or dividers anywhere. Border + separator
+     (bg-border) tokens go transparent; inputs keep affordance via --muted fill
+     below. Focus --ring stays for a11y. */
+  --border: transparent;
+  --input: transparent;
+  --ring: #111111;
+  --chart-1: #b8860b;
+  --chart-2: #CD7F32;
+  --chart-3: #111111;
+  --chart-4: #6b6b6b;
+  --chart-5: #b3b3b0;
+  --sidebar: #fafaf8;
+  --sidebar-foreground: #111111;
+  --sidebar-primary: #b8860b;
+  --sidebar-primary-foreground: #111111;
+  --sidebar-accent: #ededea;
+  --sidebar-accent-foreground: #111111;
+  --sidebar-border: transparent;
+  --sidebar-ring: #111111;
 }
 
 .dark {
-  --background: oklch(0.141 0.005 285.823);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.21 0.006 285.885);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.21 0.006 285.885);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.546 0.245 262.881);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.274 0.006 286.033);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.488 0.243 264.376);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.21 0.006 285.885);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.546 0.245 262.881);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.35 0.01 286.033);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.488 0.243 264.376);
+  --background: #000000;
+  --foreground: #f2f2f2;
+  --card: #0a0a0a;
+  --card-foreground: #f2f2f2;
+  --popover: #0a0a0a;
+  --popover-foreground: #f2f2f2;
+  --primary: #eec300;
+  --primary-foreground: #000000;
+  --secondary: #161616;
+  --secondary-foreground: #f2f2f2;
+  --muted: #161616;
+  --muted-foreground: #9a9a9a;
+  --accent: #161616;
+  --accent-foreground: #f2f2f2;
+  --destructive: #FF4D4D;
+  --border: transparent;
+  --input: transparent;
+  --ring: #eec300;
+  --chart-1: #eec300;
+  --chart-2: #CD7F32;
+  --chart-3: #f2f2f2;
+  --chart-4: #9a9a9a;
+  --chart-5: #4d4d4d;
+  --sidebar: #000000;
+  --sidebar-foreground: #f2f2f2;
+  --sidebar-primary: #eec300;
+  --sidebar-primary-foreground: #000000;
+  --sidebar-accent: #161616;
+  --sidebar-accent-foreground: #f2f2f2;
+  --sidebar-border: transparent;
+  --sidebar-ring: #eec300;
 }
 
 @layer base {
@@ -150,35 +159,45 @@
     border-color: var(--sidebar-border);
   }
 
-  /* Enhanced sidebar menu item hover effects */
+  /* WO-W4: upstream logo.svg is purple/blue — mono-ize until a Word mark
+     exists. ponytail: filter, not an asset swap. */
+  img[src="/logo.svg"], img[src$="logo.svg"] {
+    filter: grayscale(1) contrast(1.15);
+  }
+
+  /* Flat canon (WO-W4): no elevation anywhere. Only shadow utilities are
+     nulled — focus rings (TW ring = box-shadow) must survive for a11y. */
+  .shadow-xs, .shadow-sm, .shadow, .shadow-md, .shadow-lg, .shadow-xl, .shadow-2xl {
+    box-shadow: none !important;
+  }
+
+  /* Flat canon (WO-W4): hover is a surface change, never lift/scale/shadow. */
   .sidebar-menu-item {
-    @apply transition-all duration-200 ease-out;
+    @apply transition-colors duration-200 ease-out;
   }
 
   .sidebar-menu-item:hover {
-    @apply scale-[1.02];
     background-color: var(--sidebar-accent) !important;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   }
 
-  .dark .sidebar-menu-item:hover {
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-  }
-
-  /* Enhanced hover effects for cards */
   .card-hover {
-    @apply transition-all duration-200 cursor-pointer;
+    @apply transition-colors duration-200 cursor-pointer;
   }
 
   .card-hover:hover {
     background-color: var(--muted) !important;
     border-color: var(--border);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   }
 
-  .dark .card-hover:hover {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  /* Borders are transparent now, so bordered fields would vanish. Give text
+     fields a flat filled affordance (surface change, not a line). */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  textarea,
+  select,
+  [data-slot="select-trigger"],
+  [data-slot="input"],
+  [data-slot="textarea"] {
+    background-color: var(--secondary);
   }
 
   /* Ensure clickable cards show pointer cursor */

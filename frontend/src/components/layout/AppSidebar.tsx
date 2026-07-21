@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/lib/hooks/use-auth'
 import { useSidebarStore } from '@/lib/stores/sidebar-store'
+import { useMediaQuery } from '@/lib/hooks/use-media-query'
 import { useCreateDialogs } from '@/lib/hooks/use-create-dialogs'
 import {
   Tooltip,
@@ -22,7 +23,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import type { TFunction } from 'i18next'
 import { useTranslation } from '@/lib/hooks/use-translation'
@@ -81,7 +81,12 @@ export function AppSidebar() {
   const navigation = getNavigation(t)
   const pathname = usePathname()
   const { logout } = useAuth()
-  const { isCollapsed, toggleCollapse } = useSidebarStore()
+  const { isCollapsed: storedCollapsed, toggleCollapse } = useSidebarStore()
+  // Side-panel embeds (Face workspace dock iframes Word at ~320-480px): force
+  // the icon rail — a 256px sidebar would eat most of the panel. The stored
+  // preference still governs normal-width viewports.
+  const isNarrow = useMediaQuery('(max-width: 520px)')
+  const isCollapsed = storedCollapsed || isNarrow
   const { openSourceDialog, openNotebookDialog, openPodcastDialog } = useCreateDialogs()
 
   const [createMenuOpen, setCreateMenuOpen] = useState(false)
@@ -327,14 +332,6 @@ export function AppSidebar() {
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <div>
-                      <ThemeToggle iconOnly />
-                    </div>
-                  </TooltipTrigger>
-                  <TooltipContent side="right">{t('common.theme')}</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <div>
                       <LanguageToggle iconOnly />
                     </div>
                   </TooltipTrigger>
@@ -343,7 +340,6 @@ export function AppSidebar() {
               </>
             ) : (
               <>
-                <ThemeToggle />
                 <LanguageToggle />
               </>
             )}
