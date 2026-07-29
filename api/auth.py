@@ -1,11 +1,10 @@
 import hmac
 from typing import Optional
 
-from fastapi import Depends, HTTPException, Request
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from loguru import logger
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import JSONResponse
+from fastapi import Request
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.responses import JSONResponse, Response
+from starlette.types import ASGIApp
 
 from open_notebook.utils.encryption import get_secret_from_env
 
@@ -40,7 +39,9 @@ class PasswordAuthMiddleware(BaseHTTPMiddleware):
     token for local deployments. Supports Docker secrets via *_FILE variants.
     """
 
-    def __init__(self, app, excluded_paths: Optional[list] = None):
+    def __init__(
+        self, app: ASGIApp, excluded_paths: Optional[list[str]] = None
+    ) -> None:
         super().__init__(app)
         self.excluded_paths = excluded_paths or [
             "/",
@@ -96,40 +97,3 @@ class PasswordAuthMiddleware(BaseHTTPMiddleware):
         # Bearer token is correct, proceed with the request.
         response = await call_next(request)
         return response
-
-
-# Optional: HTTPBearer security scheme for OpenAPI documentation
-security = HTTPBearer(auto_error=False)
-
-
-def check_api_password(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
-) -> bool:
-    """
-    Utility function to check API bearer auth.
-    Can be used as a dependency in individual routes if needed.
-    Supports Docker secrets via *_FILE variants.
-    Returns True without checking credentials if no auth token is configured.
-    Raises 401 if credentials are missing or don't match a configured token.
-    """
-    # No token configured - skip authentication.
-    if not is_auth_enabled():
-        return True
-
-    # No credentials provided
-    if not credentials:
-        raise HTTPException(
-            status_code=401,
-            detail="Missing authorization",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    # Check bearer token.
-    if not _is_valid_bearer_token(credentials.credentials):
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid bearer token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    return True

@@ -32,6 +32,7 @@ JSONB_COLUMNS = {
     "outline",
     "result",
     "progress",
+    "youtube_preferred_languages",
 }
 
 
