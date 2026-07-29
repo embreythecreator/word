@@ -3,7 +3,6 @@ from typing import Any, Dict, List, Optional
 
 from langchain_core.runnables import RunnableConfig
 from loguru import logger
-from pydantic import BaseModel
 
 from open_notebook.database.repository import ensure_record_id
 from open_notebook.domain.notebook import Source

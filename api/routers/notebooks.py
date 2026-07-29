@@ -31,7 +31,7 @@ async def _stamp_notebook_view(notebook_id: str) -> None:
     # successful read into a 500. Log and move on if the stamp update fails.
     try:
         await repo_query(
-            "UPDATE $notebook_id SET last_viewed_at = time::now();",
+            "UPDATE notebook SET last_viewed_at = now() WHERE id = $notebook_id",
             {"notebook_id": ensure_record_id(notebook_id)},
         )
     except Exception as e:
@@ -173,7 +173,7 @@ async def get_recently_viewed(
             """
             SELECT id, name AS title, last_viewed_at
             FROM notebook
-            WHERE last_viewed_at != NONE AND last_viewed_at != NULL
+            WHERE last_viewed_at IS NOT NULL
             ORDER BY last_viewed_at DESC
             LIMIT $limit
             """,
@@ -183,7 +183,7 @@ async def get_recently_viewed(
             """
             SELECT id, title, last_viewed_at
             FROM source
-            WHERE last_viewed_at != NONE AND last_viewed_at != NULL
+            WHERE last_viewed_at IS NOT NULL
             ORDER BY last_viewed_at DESC
             LIMIT $limit
             """,

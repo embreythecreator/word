@@ -5,6 +5,32 @@
 @variant dark (&:where(.dark, .dark *));
 
 @theme inline {
+  /* ── One gold, not two ───────────────────────────────────────────────────
+     Word's --primary is already the Face canon gold (#eec300 phosphor on
+     black, #b8860b goldenrod on paper). But ~74 call sites reach for Tailwind's
+     stock `amber-*` / `yellow-*` utilities, whose ramp peaks at #d97706 — a
+     mustard that reads as a SECOND accent next to the canon gold and does not
+     match the shell.
+
+     Remapping the ramp here fixes every one of those call sites at once and
+     cannot drift, which is why this is not 74 component edits. The ramp is the
+     canon gold at graded alpha over the current surface, so it inverts with the
+     theme for free instead of pinning one hex across both modes.
+     Do not reintroduce a raw amber/yellow hex in a component. */
+  --color-amber-50: color-mix(in srgb, var(--primary) 10%, var(--background));
+  --color-amber-100: color-mix(in srgb, var(--primary) 18%, var(--background));
+  --color-amber-200: color-mix(in srgb, var(--primary) 30%, var(--background));
+  --color-amber-300: color-mix(in srgb, var(--primary) 45%, var(--background));
+  --color-amber-400: color-mix(in srgb, var(--primary) 65%, var(--background));
+  --color-amber-500: var(--primary);
+  --color-amber-600: var(--primary);
+  --color-amber-700: color-mix(in srgb, var(--primary) 88%, var(--foreground));
+  --color-amber-800: color-mix(in srgb, var(--primary) 74%, var(--foreground));
+  --color-amber-900: color-mix(in srgb, var(--primary) 60%, var(--foreground));
+  --color-amber-950: color-mix(in srgb, var(--primary) 22%, var(--background));
+  --color-yellow-500: var(--primary);
+  --color-yellow-600: var(--primary);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -60,11 +86,11 @@
      gold on paper where the old #c99700/#8b5e00 bronzes read brown. */
   --primary: #b8860b;
   --primary-foreground: #111111;
-  --secondary: #f2f2f0;
+  --secondary: #f6f6f6;
   --secondary-foreground: #111111;
-  --muted: #f2f2f0;
-  --muted-foreground: #6b6b6b;
-  --accent: #f2f2f0;
+  --muted: #f6f6f6;
+  --muted-foreground: rgba(17, 17, 17, 0.62);
+  --accent: #f6f6f6;
   --accent-foreground: #111111;
   --destructive: #E61919;
   /* Flat/minimalist: no border lines or dividers anywhere. Border + separator
@@ -76,13 +102,13 @@
   --chart-1: #b8860b;
   --chart-2: #CD7F32;
   --chart-3: #111111;
-  --chart-4: #6b6b6b;
-  --chart-5: #b3b3b0;
-  --sidebar: #fafaf8;
+  --chart-4: rgba(17, 17, 17, 0.62);
+  --chart-5: rgba(17, 17, 17, 0.45);
+  --sidebar: #f6f6f6;
   --sidebar-foreground: #111111;
   --sidebar-primary: #b8860b;
   --sidebar-primary-foreground: #111111;
-  --sidebar-accent: #ededea;
+  --sidebar-accent: #ededed;
   --sidebar-accent-foreground: #111111;
   --sidebar-border: transparent;
   --sidebar-ring: #111111;
@@ -90,34 +116,34 @@
 
 .dark {
   --background: #000000;
-  --foreground: #f2f2f2;
+  --foreground: #E2EEF6;
   --card: #0a0a0a;
-  --card-foreground: #f2f2f2;
+  --card-foreground: #E2EEF6;
   --popover: #0a0a0a;
-  --popover-foreground: #f2f2f2;
+  --popover-foreground: #E2EEF6;
   --primary: #eec300;
   --primary-foreground: #000000;
-  --secondary: #161616;
-  --secondary-foreground: #f2f2f2;
-  --muted: #161616;
-  --muted-foreground: #9a9a9a;
-  --accent: #161616;
-  --accent-foreground: #f2f2f2;
+  --secondary: #0f0f0f;
+  --secondary-foreground: #E2EEF6;
+  --muted: #0f0f0f;
+  --muted-foreground: rgba(226, 238, 246, 0.62);
+  --accent: #0f0f0f;
+  --accent-foreground: #E2EEF6;
   --destructive: #FF4D4D;
   --border: transparent;
   --input: transparent;
   --ring: #eec300;
   --chart-1: #eec300;
   --chart-2: #CD7F32;
-  --chart-3: #f2f2f2;
-  --chart-4: #9a9a9a;
-  --chart-5: #4d4d4d;
+  --chart-3: #E2EEF6;
+  --chart-4: rgba(226, 238, 246, 0.62);
+  --chart-5: rgba(226, 238, 246, 0.45);
   --sidebar: #000000;
-  --sidebar-foreground: #f2f2f2;
+  --sidebar-foreground: #E2EEF6;
   --sidebar-primary: #eec300;
   --sidebar-primary-foreground: #000000;
-  --sidebar-accent: #161616;
-  --sidebar-accent-foreground: #f2f2f2;
+  --sidebar-accent: #0f0f0f;
+  --sidebar-accent-foreground: #E2EEF6;
   --sidebar-border: transparent;
   --sidebar-ring: #eec300;
 }

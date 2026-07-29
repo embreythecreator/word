@@ -125,7 +125,7 @@ class TestRecentlyViewedApi:
 
         assert response.status_code == 200
         assert (
-            "UPDATE $notebook_id SET last_viewed_at = time::now()"
+            "UPDATE notebook SET last_viewed_at = now() WHERE id = $notebook_id"
             in (mock_repo_query.await_args_list[1].args[0])
         )
 

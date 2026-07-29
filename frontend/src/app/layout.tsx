@@ -4,7 +4,6 @@ import "./globals.css";
 import "katex/dist/katex.min.css";
 import { Toaster } from "@/components/ui/sonner";
 import { QueryProvider } from "@/components/providers/QueryProvider";
-import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { ConnectionGuard } from "@/components/common/ConnectionGuard";
 import { themeScript } from "@/lib/theme-script";
@@ -29,16 +28,14 @@ export default function RootLayout({
       </head>
       <body className={inter.className}>
         <ErrorBoundary>
-          <ThemeProvider>
-            <QueryProvider>
+          <QueryProvider>
               <I18nProvider>
                 <ConnectionGuard>
                   {children}
                   <Toaster />
                 </ConnectionGuard>
               </I18nProvider>
-            </QueryProvider>
-          </ThemeProvider>
+          </QueryProvider>
         </ErrorBoundary>
       </body>
     </html>

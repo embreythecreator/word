@@ -4,7 +4,6 @@ import { useEffect, useState, useCallback, useMemo, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import { useCreateDialogs } from '@/lib/hooks/use-create-dialogs'
 import { useNotebooks } from '@/lib/hooks/use-notebooks'
-import { useTheme } from '@/lib/stores/theme-store'
 import {
   CommandDialog,
   CommandInput,
@@ -24,9 +23,6 @@ import {
   Wrench,
   MessageCircleQuestion,
   Plus,
-  Sun,
-  Moon,
-  Monitor,
   Loader2,
 } from 'lucide-react'
 import { useTranslation } from '@/lib/hooks/use-translation'
@@ -49,24 +45,16 @@ const getCreateItems = (t: TFunction) => [
   { name: t('common.newPodcast'), action: 'podcast', icon: Mic },
 ]
 
-const getThemeItems = (t: TFunction) => [
-  { name: t('common.light'), value: 'light' as const, icon: Sun, keywords: ['bright', 'day'] },
-  { name: t('common.dark'), value: 'dark' as const, icon: Moon, keywords: ['night'] },
-  { name: t('common.system'), value: 'system' as const, icon: Monitor, keywords: ['auto', 'default'] },
-]
-
 export function CommandPalette() {
   const { t } = useTranslation()
   const commandInputId = useId()
   const navigationItems = useMemo(() => getNavigationItems(t), [t])
   const createItems = useMemo(() => getCreateItems(t), [t])
-  const themeItems = useMemo(() => getThemeItems(t), [t])
   
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const router = useRouter()
   const { openSourceDialog, openNotebookDialog, openPodcastDialog } = useCreateDialogs()
-  const { setTheme } = useTheme()
   const { data: notebooks, isLoading: notebooksLoading } = useNotebooks(false)
 
   // Global keyboard listener for ⌘K / Ctrl+K
@@ -130,10 +118,6 @@ export function CommandPalette() {
     })
   }, [handleSelect, openSourceDialog, openNotebookDialog, openPodcastDialog])
 
-  const handleTheme = useCallback((theme: 'light' | 'dark' | 'system') => {
-    handleSelect(() => setTheme(theme))
-  }, [handleSelect, setTheme])
-
   // Check if query matches any command (navigation, create, theme, or notebook)
   const queryLower = query.toLowerCase().trim()
   const hasCommandMatch = useMemo(() => {
@@ -146,16 +130,12 @@ export function CommandPalette() {
       createItems.some(item =>
         item.name.toLowerCase().includes(queryLower)
       ) ||
-      themeItems.some(item =>
-        item.name.toLowerCase().includes(queryLower) ||
-        item.keywords.some(k => k.includes(queryLower))
-      ) ||
       (notebooks?.some(nb =>
         nb.name.toLowerCase().includes(queryLower) ||
         (nb.description && nb.description.toLowerCase().includes(queryLower))
       ) ?? false)
     )
-  }, [queryLower, notebooks, navigationItems, createItems, themeItems])
+  }, [queryLower, notebooks, navigationItems, createItems])
 
   // Determine if we should show the Search/Ask section at the top
   const showSearchFirst = query.trim() && !hasCommandMatch
@@ -244,20 +224,6 @@ export function CommandPalette() {
               onSelect={() => handleCreate(item.action)}
             >
               <Plus className="h-4 w-4" />
-              <span>{item.name}</span>
-            </CommandItem>
-          ))}
-        </CommandGroup>
-
-        {/* Theme */}
-        <CommandGroup heading={t('navigation.theme')}>
-          {themeItems.map((item) => (
-            <CommandItem
-              key={item.value}
-              value={`theme ${item.name} ${item.keywords.join(' ')}`}
-              onSelect={() => handleTheme(item.value)}
-            >
-              <item.icon className="h-4 w-4" />
               <span>{item.name}</span>
             </CommandItem>
           ))}

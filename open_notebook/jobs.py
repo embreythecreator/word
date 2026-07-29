@@ -14,7 +14,11 @@ from procrastinate import RetryDecision
 from procrastinate.jobs import Job
 from pydantic import BaseModel, Field
 
-from open_notebook.database.repository import get_database_url, parse_record_ids, repo_query
+from open_notebook.database.repository import (
+    get_database_url,
+    parse_record_ids,
+    repo_query,
+)
 
 COMMAND_APP = "open_notebook"
 COMMAND_ID_PREFIX = "command:"

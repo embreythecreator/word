@@ -280,9 +280,6 @@ async def get_sources(
             f"ORDER BY {SOURCE_SORT_FIELDS[sort_by]} {sort_order.upper()}, s.id ASC"
         )
 
-        # Build the query - same projection with or without the notebook
-        # filter; only the FROM clause and bound params differ.
-        params: dict[str, Any] = {"limit": limit, "offset": offset}
         if notebook_id:
             # Verify notebook exists first
             notebook = await Notebook.get(notebook_id)

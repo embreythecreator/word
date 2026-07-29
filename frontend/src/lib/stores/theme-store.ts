@@ -1,58 +1,47 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
 
-export type Theme = 'light' | 'dark' | 'system'
+export type Theme = 'light' | 'dark'
 
 interface ThemeState {
   theme: Theme
-  setTheme: (theme: Theme) => void
-  getSystemTheme: () => 'light' | 'dark'
-  getEffectiveTheme: () => 'light' | 'dark'
 }
 
-export const useThemeStore = create<ThemeState>()(
-  persist(
-    (set, get) => ({
-      theme: 'system',
-      
-      setTheme: (theme: Theme) => {
-        set({ theme })
-        
-        // Apply theme to document immediately
-        if (typeof window !== 'undefined') {
-          const root = window.document.documentElement
-          const effectiveTheme = theme === 'system' ? get().getSystemTheme() : theme
-          
-          root.classList.remove('light', 'dark')
-          root.classList.add(effectiveTheme)
-          root.setAttribute('data-theme', effectiveTheme)
-        }
-      },
-      
-      getSystemTheme: () => {
-        if (typeof window !== 'undefined') {
-          return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-        }
-        return 'light'
-      },
-      
-      getEffectiveTheme: () => get().getSystemTheme()
-    }),
-    {
-      name: 'theme-storage',
-      partialize: (state) => ({ theme: state.theme })
-    }
-  )
-)
+/**
+ * Read-only mirror of the theme the Oblivion shell has applied to <html>.
+ *
+ * Word does not own its theme: the shell decides, `lib/theme-script.ts` lands
+ * it on the document, and this store just reflects it so React components can
+ * read the value. There is deliberately no `setTheme`, no persistence, and no
+ * `prefers-color-scheme` listener — the boot script handles the standalone
+ * fallback once and the shell drives every change after that.
+ */
+function readDocumentTheme(): Theme {
+  if (typeof document === 'undefined') return 'light'
+  return document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+}
+
+export const useThemeStore = create<ThemeState>()(() => ({
+  theme: readDocumentTheme(),
+}))
+
+// One subscription for the whole app. The boot script may have already stamped
+// the class before this module evaluates, so sync immediately as well.
+if (typeof document !== 'undefined') {
+  const sync = () => useThemeStore.setState({ theme: readDocumentTheme() })
+  sync()
+  new MutationObserver(sync).observe(document.documentElement, {
+    attributeFilter: ['class'],
+    attributes: true,
+  })
+}
 
 // Hook for components to use theme
 export function useTheme() {
-  const { theme, setTheme, getEffectiveTheme } = useThemeStore()
-  
+  const theme = useThemeStore((state) => state.theme)
+
   return {
     theme,
-    setTheme,
-    effectiveTheme: getEffectiveTheme(),
-    isDark: getEffectiveTheme() === 'dark'
+    effectiveTheme: theme,
+    isDark: theme === 'dark',
   }
 }
