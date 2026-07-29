@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>ai.seraphiel.word-web</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/embrey/.hermes/node/bin/node</string>
+        <string>/Users/embrey/Oblivion/word/frontend/start-server.js</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/embrey/Oblivion/word/frontend</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/Users/embrey/.hermes/node/bin:/usr/local/bin:/usr/bin:/bin</string>
+        <key>PORT</key>
+        <string>5056</string>
+    </dict>
+
+    <key>LimitLoadToSessionType</key>
+    <array>
+        <string>Aqua</string>
+        <string>Background</string>
+    </array>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>ThrottleInterval</key>
+    <integer>15</integer>
+
+    <key>StandardOutPath</key>
+    <string>/Users/embrey/.seraphiel/logs/word-web.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/Users/embrey/.seraphiel/logs/word-web.error.log</string>
+</dict>
+</plist>

@@ -337,7 +337,8 @@ class RecordModel(BaseModel):
         await repo_upsert(
             self.__class__.table_name
             if hasattr(self.__class__, "table_name")
-            else "record",
+            # record ids are "table:id" in the pg port — "record" is not a table
+            else str(self.record_id).split(":", 1)[0],
             self.record_id,
             data,
         )
