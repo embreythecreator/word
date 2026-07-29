@@ -72,6 +72,12 @@ class AsyncMigrationManager:
         ]
         self.runner = AsyncMigrationRunner(self.up_migrations)
 
+    async def ping(self) -> None:
+        """Cheap connectivity probe used by the API's startup wait loop."""
+        async with db_connection() as connection:
+            async with connection.cursor() as cursor:
+                await cursor.execute("SELECT 1")
+
     async def ensure_migrations_table(self) -> None:
         async with db_connection() as connection:
             async with connection.cursor() as cursor:
