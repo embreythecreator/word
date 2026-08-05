@@ -17,17 +17,23 @@
      canon gold at graded alpha over the current surface, so it inverts with the
      theme for free instead of pinning one hex across both modes.
      Do not reintroduce a raw amber/yellow hex in a component. */
-  --color-amber-50: color-mix(in srgb, var(--primary) 10%, var(--background));
-  --color-amber-100: color-mix(in srgb, var(--primary) 18%, var(--background));
-  --color-amber-200: color-mix(in srgb, var(--primary) 30%, var(--background));
-  --color-amber-300: color-mix(in srgb, var(--primary) 45%, var(--background));
-  --color-amber-400: color-mix(in srgb, var(--primary) 65%, var(--background));
+  /* Tailwind's ramp runs light (50) -> dark (950), and call sites rely on that
+     ordering — `dark:text-amber-300` is light-on-black, `text-amber-800` is
+     dark-on-paper. So mix toward white for the low steps and black for the high
+     ones, NOT toward --background: keying off the surface inverts the ramp in
+     dark mode and drops light-on-black text to ~3:1. Hue still comes from
+     --primary, so each mode gets its own gold (#eec300 / #b8860b). */
+  --color-amber-50: color-mix(in srgb, var(--primary) 10%, white);
+  --color-amber-100: color-mix(in srgb, var(--primary) 18%, white);
+  --color-amber-200: color-mix(in srgb, var(--primary) 30%, white);
+  --color-amber-300: color-mix(in srgb, var(--primary) 50%, white);
+  --color-amber-400: color-mix(in srgb, var(--primary) 75%, white);
   --color-amber-500: var(--primary);
   --color-amber-600: var(--primary);
-  --color-amber-700: color-mix(in srgb, var(--primary) 88%, var(--foreground));
-  --color-amber-800: color-mix(in srgb, var(--primary) 74%, var(--foreground));
-  --color-amber-900: color-mix(in srgb, var(--primary) 60%, var(--foreground));
-  --color-amber-950: color-mix(in srgb, var(--primary) 22%, var(--background));
+  --color-amber-700: color-mix(in srgb, var(--primary) 85%, black);
+  --color-amber-800: color-mix(in srgb, var(--primary) 70%, black);
+  --color-amber-900: color-mix(in srgb, var(--primary) 55%, black);
+  --color-amber-950: color-mix(in srgb, var(--primary) 30%, black);
   --color-yellow-500: var(--primary);
   --color-yellow-600: var(--primary);
 

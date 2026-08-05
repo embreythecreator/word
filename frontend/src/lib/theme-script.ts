@@ -46,6 +46,38 @@ export const themeScript = `
     if (TRUSTED.indexOf(event.origin) === -1 && !LOOPBACK.test(event.origin)) { return; }
     apply(event.data.theme);
   });
+  // Body awareness: report interactions up to the Oblivion shell so the Brain
+  // can feel activity inside this organ. The Face allowlists our origin on
+  // receive; payload is on-screen labels only — never input values. Contract:
+  // {type:'oblivion:activity', action, label} (consumed centrally by the
+  // shell's _core/onscreen_agent/recent-activity.js).
+  function activityLabel(el) {
+    if (!el) { return ''; }
+    var img = el.querySelector && el.querySelector('img');
+    var url = (el.getAttribute && el.getAttribute('href')) || (img && img.getAttribute('src')) || '';
+    var base = String(url).split(/[?#]/)[0].split('/').filter(Boolean).pop() || '';
+    return String(
+      el.getAttribute('aria-label') || el.getAttribute('title') ||
+      (el.textContent || '').replace(/\\s+/g, ' ').trim() ||
+      (img && img.getAttribute('alt')) || base || ''
+    ).slice(0, 80);
+  }
+  function postActivity(action, label) {
+    if (!label) { return; }
+    try { window.parent.postMessage({ type: 'oblivion:activity', action: action, label: label }, '*'); } catch (error) {}
+  }
+  document.addEventListener('click', function (event) {
+    var el = event.target && event.target.closest &&
+      event.target.closest('button, a, summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"]');
+    if (el) { postActivity('clicked', activityLabel(el)); }
+  }, true);
+  document.addEventListener('play', function (event) {
+    var el = event.target;
+    if (el && (el.tagName === 'VIDEO' || el.tagName === 'AUDIO')) {
+      var src = String(el.currentSrc || el.getAttribute('src') || '').split(/[?#]/)[0];
+      postActivity('played', el.getAttribute('aria-label') || el.getAttribute('title') || src.split('/').filter(Boolean).pop() || '');
+    }
+  }, true);
   // Boot race: the shell may have posted before this document existed.
   // Announce and let it answer. Target "*" because the shell's origin is
   // exactly what we are trying to learn; the reply is still origin-checked.
