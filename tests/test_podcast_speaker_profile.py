@@ -388,6 +388,14 @@ class TestOrphanedProfileDoesNotPoisonConfig:
                 "open_notebook.podcasts.models.PodcastEpisode.save",
                 new=AsyncMock(),
             ),
+            # WO-FACE/MEDIA-1: the success path now defers a library-deposit
+            # job. Unpatched, this test writes a REAL row into the production
+            # procrastinate queue (it did, once). Never let a unit test reach
+            # the job table.
+            patch(
+                "commands.podcast_commands.submit_command",
+                new=AsyncMock(),
+            ),
         ):
             result = await generate_podcast_command(make_input())
 

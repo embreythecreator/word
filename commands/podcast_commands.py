@@ -349,7 +349,10 @@ async def generate_podcast_command(
         # WO-FACE/MEDIA-1: queue the library deposit. The defer is a durable pg
         # row (procrastinate) — Face downtime delays the deposit, never loses
         # it, and a job past max_attempts is the visible dead-letter row.
-        if audio_file_rel and not audio_error:
+        # episode.id must be truthy: a falsy id produces the delivery_id
+        # "word-episode-None" and ten doomed attempts against an episode row
+        # the worker can never fetch.
+        if audio_file_rel and not audio_error and episode.id:
             await submit_command(
                 COMMAND_APP,
                 LIBRARY_DEPOSIT_COMMAND,

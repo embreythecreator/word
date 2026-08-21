@@ -19,6 +19,7 @@ half-delivered attempt replays safely and returns the identical ack.
 
 import hashlib
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -36,6 +37,10 @@ from open_notebook.jobs import (
 )
 from open_notebook.podcasts.audio_paths import resolve_contained_audio_path
 
+# These are read at import time. That is safe for the worker too: the launchd
+# entrypoint sources ``word/.env`` (``zsh -c 'set -a; source .../word/.env;
+# set +a; ... exec procrastinate worker'``), so a kickstarted worker process
+# already has these vars in its environment before Python starts.
 LIBRARY_URL = os.environ.get("OBLIVION_LIBRARY_URL", "http://host.docker.internal:3000")
 ORGAN_TOKEN = os.environ.get("OBLIVION_ORGAN_TOKEN", "")
 
@@ -53,16 +58,23 @@ _SAFE_SUFFIX = set("abcdefghijklmnopqrstuvwxyz0123456789")
 def _check(response: httpx.Response, what: str) -> None:
     """Turn a Face response into the right kind of failure.
 
-    4xx -> ValueError (permanent, dead-letter). 5xx -> HTTPStatusError
-    (transient, retried by the strategy).
+    Only 2xx is success. 4xx -> ValueError (permanent, dead-letter). Every
+    other non-2xx (3xx, 5xx) -> HTTPStatusError (transient, retried by the
+    strategy). A 3xx used to fall through as "success" and then explode
+    inside ``r.json()`` as an opaque JSONDecodeError ten times over.
     """
-    if response.status_code >= 500:
-        response.raise_for_status()
-    if response.status_code >= 400:
+    if 200 <= response.status_code < 300:
+        return
+    if 400 <= response.status_code < 500:
         raise ValueError(
             f"library deposit {what} rejected with {response.status_code}: "
             f"{response.text[:400]}"
         )
+    raise httpx.HTTPStatusError(
+        f"library deposit {what} got unexpected status {response.status_code}",
+        request=response.request,
+        response=response,
+    )
 
 
 def _part_name(audio_path: Path) -> str:
@@ -92,6 +104,7 @@ async def deposit_audio(
     episode_id: str,
     audio_file_rel: str,
     *,
+    created_at: Optional[str] = None,
     transport: Optional[httpx.AsyncBaseTransport] = None,
 ) -> dict:
     """Push one episode's audio to /api/library_deposit.
@@ -105,6 +118,7 @@ async def deposit_audio(
     if audio_path is None:
         raise ValueError(f"episode audio path failed containment: {audio_file_rel}")
     data = Path(audio_path).read_bytes()
+    bare_id = _bare_episode_id(episode_id)
     delivery_id = delivery_id_for(episode_id)
     part = _part_name(Path(audio_path))
     headers = {"Authorization": f"Bearer {ORGAN_TOKEN}"}
@@ -119,8 +133,12 @@ async def deposit_audio(
         )
         _check(r, f"part upload ({part})")
 
+        # Two episodes may share a name; Face answers a name collision with a
+        # 422, which is PERMANENT (stop_on ValueError) — the deposit would
+        # dead-letter forever. Suffixing the id keeps every pallet name unique.
+        # delivery_id is untouched, so idempotency on replay is unaffected.
         manifest: dict[str, Any] = {
-            "name": episode_name,
+            "name": f"{episode_name}-{bare_id[:8]}",
             "kind": "audio",
             "primary": part,
             "parts": {
@@ -128,9 +146,11 @@ async def deposit_audio(
             },
             "provenance": {
                 "organ": "word",
-                "sourceId": f"episode:{_bare_episode_id(episode_id)}",
+                "sourceId": f"episode:{bare_id}",
                 "parents": [],
-                "createdAt": "",
+                # An empty string renders as a blank date in the library UI.
+                "createdAt": created_at
+                or datetime.now(timezone.utc).isoformat(),
             },
         }
         r = await client.post(
@@ -174,10 +194,14 @@ async def deposit_episode_to_library_command(
     if not episode.audio_file:
         raise ValueError(f"Episode has no audio file: {input_data.episode_id}")
 
+    created = getattr(episode, "created", None)
+    created_at = created.isoformat() if hasattr(created, "isoformat") else None
+
     ack = await deposit_audio(
         episode.name,
         str(episode.id),
         episode.audio_file,
+        created_at=created_at,
     )
     return LibraryDepositOutput(
         success=True,
