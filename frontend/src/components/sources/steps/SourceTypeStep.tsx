@@ -2,14 +2,25 @@
 
 import { useMemo, useState } from "react"
 import { Control, FieldErrors, UseFormRegister, UseFormSetValue, useWatch } from "react-hook-form"
-import { FileIcon, LinkIcon, FileTextIcon } from "lucide-react"
+import { AlertCircleIcon, FileIcon, LibraryIcon, LinkIcon, FileTextIcon } from "lucide-react"
+import { toast } from "sonner"
 import { useTranslation } from "@/lib/hooks/use-translation"
+import { fetchLibraryFile, isLibraryConfigured, listLibrary, type LibraryItem } from "@/lib/oblivion-library"
+import { LoadingSpinner } from "@/components/common/LoadingSpinner"
 import { FormSection } from "@/components/ui/form-section"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Controller } from "react-hook-form"
 
 interface CreateSourceFormData {
@@ -97,6 +108,14 @@ interface SourceTypeStepProps {
 
 const MAX_BATCH_SIZE = 50
 
+function isFileList(value: unknown): value is FileList {
+  return typeof FileList !== 'undefined' && value instanceof FileList
+}
+
+function isFile(value: unknown): value is File {
+  return typeof File !== 'undefined' && value instanceof File
+}
+
 export function SourceTypeStep({ control, register, setValue, errors, urlValidationErrors, onClearUrlErrors }: SourceTypeStepProps) {
   const { t } = useTranslation()
   // Watch the selected type and inputs to detect batch mode
@@ -106,6 +125,62 @@ export function SourceTypeStep({ control, register, setValue, errors, urlValidat
 
   // Track if HTML content was pasted
   const [hasHtmlContent, setHasHtmlContent] = useState(false)
+  const [libraryOpen, setLibraryOpen] = useState(false)
+  const [libraryItems, setLibraryItems] = useState<LibraryItem[]>([])
+  const [libraryLoading, setLibraryLoading] = useState(false)
+  const [libraryError, setLibraryError] = useState<string | null>(null)
+  const [importingLibraryId, setImportingLibraryId] = useState<string | null>(null)
+  const libraryConfigured = isLibraryConfigured()
+  const fileRegistration = register('file')
+
+  const handleFileSelection = (files: FileList | File | undefined) => {
+    setValue('file', files, {
+      shouldDirty: true,
+      shouldTouch: true,
+      shouldValidate: true,
+    })
+  }
+
+  const loadLibraryItems = async () => {
+    setLibraryLoading(true)
+    setLibraryError(null)
+
+    try {
+      setLibraryItems(await listLibrary())
+    } catch (error) {
+      console.error('Failed to load Oblivion library:', error)
+      const message = t('sources.libraryLoadError')
+      setLibraryError(message)
+      toast.error(message)
+    } finally {
+      setLibraryLoading(false)
+    }
+  }
+
+  const handleLibraryOpenChange = (open: boolean) => {
+    setLibraryOpen(open)
+    if (open) {
+      void loadLibraryItems()
+    }
+  }
+
+  const handleLibrarySelection = async (item: LibraryItem) => {
+    setImportingLibraryId(item.id)
+    setLibraryError(null)
+
+    try {
+      const file = await fetchLibraryFile(item)
+      handleFileSelection(file)
+      setLibraryOpen(false)
+    } catch (error) {
+      console.error(`Failed to import library item ${item.id}:`, error)
+      const message = t('sources.libraryImportError', { name: item.name })
+      setLibraryError(message)
+      toast.error(message)
+    } finally {
+      setImportingLibraryId(null)
+    }
+  }
 
   // Handle paste event to check for HTML content in clipboard
   const handleTextPaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -141,8 +216,11 @@ export function SourceTypeStep({ control, register, setValue, errors, urlValidat
     }
 
     if (selectedType === 'upload' && fileInput) {
-      const fileList = fileInput as FileList
-      fileCount = fileList?.length || 0
+      if (isFileList(fileInput)) {
+        fileCount = fileInput.length
+      } else if (isFile(fileInput)) {
+        fileCount = 1
+      }
     }
 
     const isBatchMode = urlCount > 1 || fileCount > 1
@@ -150,6 +228,12 @@ export function SourceTypeStep({ control, register, setValue, errors, urlValidat
 
     return { isBatchMode, itemCount, urlCount, fileCount }
   }, [selectedType, urlInput, fileInput])
+
+  const selectedFiles = useMemo(() => {
+    if (isFileList(fileInput)) return Array.from(fileInput)
+    if (isFile(fileInput)) return [fileInput]
+    return []
+  }, [fileInput])
 
   // Check for batch size limit
   const isOverLimit = itemCount > MAX_BATCH_SIZE
@@ -249,17 +333,31 @@ export function SourceTypeStep({ control, register, setValue, errors, urlValidat
                         id="file"
                         type="file"
                         multiple
-                        {...register('file')}
+                        {...fileRegistration}
+                        onChange={(event) => handleFileSelection(event.currentTarget.files ?? undefined)}
                         accept=".pdf,.doc,.docx,.pptx,.ppt,.xlsx,.xls,.txt,.md,.epub,.mp4,.avi,.mov,.wmv,.mp3,.wav,.m4a,.aac,.jpg,.jpeg,.png,.tiff,.zip,.tar,.gz,.html"
                       />
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {t('sources.selectMultipleFilesHint')}
-                      </p>
-                      {fileCount > 1 && fileInput instanceof FileList && (
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs text-muted-foreground">
+                          {t('sources.selectMultipleFilesHint')}
+                        </p>
+                        {libraryConfigured && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleLibraryOpenChange(true)}
+                          >
+                            <LibraryIcon />
+                            {t('sources.addFromLibrary')}
+                          </Button>
+                        )}
+                      </div>
+                      {(isFile(fileInput) || fileCount > 1) && (
                         <div className="mt-2 p-3 bg-muted rounded-md">
                           <p className="text-xs font-medium mb-2">{t('sources.selectedFiles')}</p>
                           <ul className="space-y-1 max-h-32 overflow-y-auto">
-                            {Array.from(fileInput).map((file, idx) => (
+                            {selectedFiles.map((file, idx) => (
                               <li key={idx} className="text-xs text-muted-foreground flex items-center gap-2">
                                 <FileIcon className="h-3 w-3" />
                                 <span className="truncate">{file.name}</span>
@@ -278,6 +376,82 @@ export function SourceTypeStep({ control, register, setValue, errors, urlValidat
                         <p className="text-sm text-destructive mt-1">
                           {t('sources.maxFilesAllowed', { count: MAX_BATCH_SIZE })}
                         </p>
+                      )}
+
+                      {libraryConfigured && (
+                        <Dialog open={libraryOpen} onOpenChange={handleLibraryOpenChange}>
+                          <DialogContent className="sm:max-w-[520px]">
+                            <DialogHeader>
+                              <DialogTitle>{t('sources.libraryDialogTitle')}</DialogTitle>
+                              <DialogDescription>
+                                {t('sources.libraryDialogDescription')}
+                              </DialogDescription>
+                            </DialogHeader>
+
+                            <div className="max-h-[60vh] min-h-40 overflow-y-auto py-1 pr-1">
+                              {libraryLoading ? (
+                                <div className="flex min-h-40 items-center justify-center">
+                                  <LoadingSpinner />
+                                  <span className="sr-only">{t('sources.libraryLoading')}</span>
+                                </div>
+                              ) : (
+                                <div className="space-y-2">
+                                  {libraryError && (
+                                    <div
+                                      role="alert"
+                                      className="flex items-start gap-2 rounded-md border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"
+                                    >
+                                      <AlertCircleIcon className="mt-0.5 h-4 w-4" />
+                                      <div className="flex-1 space-y-2">
+                                        <p>{libraryError}</p>
+                                        {libraryItems.length === 0 && (
+                                          <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => void loadLibraryItems()}
+                                          >
+                                            {t('common.retry')}
+                                          </Button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {!libraryError && libraryItems.length === 0 && (
+                                    <p className="flex min-h-40 items-center justify-center text-sm text-muted-foreground">
+                                      {t('sources.libraryEmpty')}
+                                    </p>
+                                  )}
+
+                                  {libraryItems.map((item) => (
+                                    <Button
+                                      key={item.id}
+                                      type="button"
+                                      variant="outline"
+                                      className="h-auto w-full justify-between gap-4 px-3 py-3"
+                                      disabled={importingLibraryId !== null}
+                                      onClick={() => void handleLibrarySelection(item)}
+                                    >
+                                      <span className="flex min-w-0 items-center gap-2">
+                                        <FileIcon className="h-4 w-4 text-muted-foreground" />
+                                        <span className="truncate">{item.name}</span>
+                                      </span>
+                                      <span className="flex shrink-0 items-center gap-2">
+                                        <Badge variant="secondary" className="capitalize">
+                                          {item.kind}
+                                        </Badge>
+                                        {importingLibraryId === item.id && (
+                                          <LoadingSpinner size="sm" />
+                                        )}
+                                      </span>
+                                    </Button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </DialogContent>
+                        </Dialog>
                       )}
                     </div>
                   )}
