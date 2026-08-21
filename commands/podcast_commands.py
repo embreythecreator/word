@@ -353,14 +353,20 @@ async def generate_podcast_command(
         # "word-episode-None" and ten doomed attempts against an episode row
         # the worker can never fetch.
         if audio_file_rel and not audio_error and episode.id:
-            await submit_command(
-                COMMAND_APP,
-                LIBRARY_DEPOSIT_COMMAND,
-                {"episode_id": str(episode.id)},
-            )
-            logger.debug(
-                f"Submitted {LIBRARY_DEPOSIT_COMMAND} command for {episode.id}"
-            )
+            try:
+                await submit_command(
+                    COMMAND_APP,
+                    LIBRARY_DEPOSIT_COMMAND,
+                    {"episode_id": str(episode.id)},
+                )
+                logger.debug(
+                    f"Submitted {LIBRARY_DEPOSIT_COMMAND} command for {episode.id}"
+                )
+            except Exception as e:
+                logger.error(
+                    f"library deposit defer failed for episode {episode.id}: "
+                    f"{e} — redeposit manually"
+                )
 
         if audio_error:
             # Transcript/outline are saved above; fail the job with the real

@@ -10,9 +10,11 @@ Both calls carry ``Authorization: Bearer $OBLIVION_ORGAN_TOKEN``. Failure
 semantics are what make the procrastinate jobs table a usable outbox:
 
 - 5xx / connection errors raise as-is so the retry strategy retries.
-- 4xx (401, 413, 422) are PERMANENT for a delivery_id — the deposit raises
-  ``ValueError``, which ``stop_on=(ValueError, ...)`` turns into a
-  no-retry, dead-lettered job instead of ten pointless attempts.
+- 400 / 413 / 422 are PERMANENT for a delivery_id — the deposit raises
+  ``ValueError``, which ``stop_on=(ValueError, ...)`` turns into a no-retry,
+  dead-lettered job instead of ten pointless attempts.
+- 401 / 403 / 404 / 408 / 429 are configuration, deployment, or transient
+  states and raise ``HTTPStatusError`` so the retry strategy retries.
 
 Imports live inside the test bodies: one test elsewhere in the suite wipes
 ``sys.modules``, so module references captured at collection time go dead and
@@ -119,6 +121,34 @@ async def test_commit_500_raises_retryable_http_error(tmp_path, monkeypatch):
             rel,
             transport=httpx.MockTransport(handler),
         )
+
+
+@pytest.mark.parametrize("status_code", [401, 404])
+@pytest.mark.asyncio
+async def test_commit_configuration_status_is_retryable_http_error(
+    tmp_path, monkeypatch, status_code
+):
+    import httpx
+
+    from open_notebook import library_deposit
+
+    monkeypatch.setattr(library_deposit, "ORGAN_TOKEN", "test-token")
+    monkeypatch.setattr(library_deposit, "LIBRARY_URL", "http://face.test")
+    rel, _ = _write_episode_audio(tmp_path, monkeypatch)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.params.get("part"):
+            return httpx.Response(200, json={"staged": True})
+        return httpx.Response(status_code, text="configuration unavailable")
+
+    with pytest.raises(httpx.HTTPStatusError) as excinfo:
+        await library_deposit.deposit_audio(
+            "My Episode",
+            "episode:uuid-1",
+            rel,
+            transport=httpx.MockTransport(handler),
+        )
+    assert excinfo.value.response.status_code == status_code
 
 
 @pytest.mark.asyncio
@@ -393,7 +423,14 @@ async def test_redirect_is_retryable_not_a_json_explosion(tmp_path, monkeypatch)
 # =============================================================================
 
 
-def _run_generation(tmp_path, monkeypatch, *, audio_path, episode_id="episode:uuid-1"):
+def _run_generation(
+    tmp_path,
+    monkeypatch,
+    *,
+    audio_path,
+    episode_id="episode:uuid-1",
+    submit_side_effect=None,
+):
     """Drive generate_podcast_command with every DB/queue seam mocked.
 
     Returns (coroutine, submit_mock). ``audio_path`` is handed to the fake
@@ -454,7 +491,7 @@ def _run_generation(tmp_path, monkeypatch, *, audio_path, episode_id="episode:uu
         # make this test assert nothing.
         self.id = episode_id
 
-    submit_mock = AsyncMock()
+    submit_mock = AsyncMock(side_effect=submit_side_effect)
     resolved: tuple = ("openai", "model-name", {})
 
     stack = [
@@ -527,6 +564,26 @@ async def test_generation_success_queues_exactly_one_deposit(tmp_path, monkeypat
     args, _ = submit_mock.await_args
     assert args[1] == LIBRARY_DEPOSIT_COMMAND
     assert args[2] == {"episode_id": "episode:uuid-1"}
+
+
+@pytest.mark.asyncio
+async def test_generation_succeeds_when_deposit_defer_fails(tmp_path, monkeypatch):
+    import contextlib
+
+    command, input_data, stack, submit_mock = _run_generation(
+        tmp_path,
+        monkeypatch,
+        audio_path=str(tmp_path / "episodes" / "ep-dir" / "out.mp3"),
+        submit_side_effect=RuntimeError("postgres unavailable"),
+    )
+
+    with contextlib.ExitStack() as es:
+        for p in stack:
+            es.enter_context(p)
+        result = await command(input_data)
+
+    assert result.success is True
+    submit_mock.assert_awaited_once()
 
 
 @pytest.mark.asyncio

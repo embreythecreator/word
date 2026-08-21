@@ -9,9 +9,11 @@ Failure semantics follow the codebase's convention (``stop_on`` in
 never retried — and everything else is transient and retried with
 exponential backoff. Concretely:
 
-- 4xx from Face (401 bad token, 413 part too large, 422 rejected manifest)
-  are permanent for that ``delivery_id``; the deposit raises ``ValueError``.
-- 5xx and connection errors raise as-is so the job is retried.
+- 400, 413, and 422 from Face are permanent for that ``delivery_id``; the
+  deposit raises ``ValueError``.
+- Other non-2xx responses and connection errors raise as-is so the job is
+  retried. This includes configuration and deployment states such as 401,
+  403, and 404, plus transient 408 and 429 responses.
 
 The commit call is idempotent on ``delivery_id``, so a retry after a
 half-delivered attempt replays safely and returns the identical ack.
@@ -58,14 +60,15 @@ _SAFE_SUFFIX = set("abcdefghijklmnopqrstuvwxyz0123456789")
 def _check(response: httpx.Response, what: str) -> None:
     """Turn a Face response into the right kind of failure.
 
-    Only 2xx is success. 4xx -> ValueError (permanent, dead-letter). Every
-    other non-2xx (3xx, 5xx) -> HTTPStatusError (transient, retried by the
-    strategy). A 3xx used to fall through as "success" and then explode
-    inside ``r.json()`` as an opaque JSONDecodeError ten times over.
+    Only 2xx is success. Request-validation failures 400, 413, and 422 become
+    ValueError (permanent, dead-letter). Every other non-2xx becomes an
+    HTTPStatusError (retried by the strategy). A 3xx used to fall through as
+    "success" and then explode inside ``r.json()`` as an opaque JSONDecodeError
+    ten times over.
     """
     if 200 <= response.status_code < 300:
         return
-    if 400 <= response.status_code < 500:
+    if response.status_code in {400, 413, 422}:
         raise ValueError(
             f"library deposit {what} rejected with {response.status_code}: "
             f"{response.text[:400]}"
