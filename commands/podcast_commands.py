@@ -13,8 +13,15 @@ from open_notebook.jobs import (
     CommandOutput,
     app,
     run_task_handler,
+    submit_command,
     task_name,
 )
+
+# WO-FACE/MEDIA-1: importing the command name also registers the deposit task
+# on the shared procrastinate app. Only modules listed in jobs.COMMAND_MODULES
+# are imported by the worker, and open_notebook.library_deposit is not one —
+# it reaches the worker through this import.
+from open_notebook.library_deposit import LIBRARY_DEPOSIT_COMMAND
 from open_notebook.podcasts.audio_paths import to_relative_audio_path
 from open_notebook.podcasts.models import (
     EpisodeProfile,
@@ -338,6 +345,19 @@ async def generate_podcast_command(
         }
         episode.outline = full_model_dump(result["outline"]) if result else None
         await episode.save()
+
+        # WO-FACE/MEDIA-1: queue the library deposit. The defer is a durable pg
+        # row (procrastinate) — Face downtime delays the deposit, never loses
+        # it, and a job past max_attempts is the visible dead-letter row.
+        if audio_file_rel and not audio_error:
+            await submit_command(
+                COMMAND_APP,
+                LIBRARY_DEPOSIT_COMMAND,
+                {"episode_id": str(episode.id)},
+            )
+            logger.debug(
+                f"Submitted {LIBRARY_DEPOSIT_COMMAND} command for {episode.id}"
+            )
 
         if audio_error:
             # Transcript/outline are saved above; fail the job with the real
