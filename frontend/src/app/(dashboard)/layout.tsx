@@ -4,7 +4,7 @@ import { useAuth } from '@/lib/hooks/use-auth'
 import { useVersionCheck } from '@/lib/hooks/use-version-check'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { LoadingSpinner } from '@/components/common/LoadingSpinner'
+import { SceneLoader } from '@/components/common/SceneLoader'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { ModalProvider } from '@/components/providers/ModalProvider'
 import { CreateDialogsProvider } from '@/lib/hooks/use-create-dialogs'
@@ -18,6 +18,13 @@ export default function DashboardLayout({
   const { isAuthenticated, isLoading } = useAuth()
   const router = useRouter()
   const [hasCheckedAuth, setHasCheckedAuth] = useState(false)
+  // Oblivion: the scene loader plays out for at least 1.5s even when auth
+  // resolves faster (operator ruling 2026-08-27).
+  const [holdingLoader, setHoldingLoader] = useState(true)
+  useEffect(() => {
+    const timer = setTimeout(() => setHoldingLoader(false), 1500)
+    return () => clearTimeout(timer)
+  }, [])
 
   // Check for version updates once per session
   useVersionCheck()
@@ -38,12 +45,8 @@ export default function DashboardLayout({
   }, [isAuthenticated, isLoading, router])
 
   // Show loading spinner during initial auth check or while loading
-  if (isLoading || !hasCheckedAuth) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <LoadingSpinner />
-      </div>
-    )
+  if (isLoading || !hasCheckedAuth || holdingLoader) {
+    return <SceneLoader />
   }
 
   // Don't render anything if not authenticated (during redirect)
