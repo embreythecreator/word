@@ -934,15 +934,15 @@ async def vector_search(
         search_results = await repo_query(
             """
             WITH hits AS (
-                SELECT source AS item_id, content, 1 - (embedding <=> $embed) AS similarity
+                SELECT source AS item_id, content, 1 - (embedding <=> $embed::vector) AS similarity
                 FROM source_embedding
                 WHERE $source AND embedding IS NOT NULL
                 UNION ALL
-                SELECT source AS item_id, content, 1 - (embedding <=> $embed) AS similarity
+                SELECT source AS item_id, content, 1 - (embedding <=> $embed::vector) AS similarity
                 FROM source_insight
                 WHERE $source AND embedding IS NOT NULL
                 UNION ALL
-                SELECT id AS item_id, content, 1 - (embedding <=> $embed) AS similarity
+                SELECT id AS item_id, content, 1 - (embedding <=> $embed::vector) AS similarity
                 FROM note
                 WHERE $note AND embedding IS NOT NULL
             ),
