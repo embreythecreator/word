@@ -8,6 +8,7 @@ surreal-data/
 docker.env
 notebook_data/
 postgres_data/
+postgres18_data/
 # Python-specific
 *.py[cod]
 __pycache__/

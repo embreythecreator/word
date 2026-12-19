@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg18
     environment:
       - POSTGRES_USER=${POSTGRES_USER:-open_notebook}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-open_notebook}
@@ -8,7 +8,9 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - ./postgres_data:/var/lib/postgresql/data
+      # Postgres 18 keeps its data in /var/lib/postgresql/18/docker and wants the
+      # volume one level up. ./postgres_data is the old Postgres 16 folder (rollback).
+      - ./postgres18_data:/var/lib/postgresql
     healthcheck:
       test:
         [
